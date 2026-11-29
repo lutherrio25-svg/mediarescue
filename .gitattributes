@@ -1,0 +1,4 @@
+# Licence texts are evidence: keep the exact bytes, never let git normalise line endings.
+# licenses/SOURCES.md publishes a SHA-256 prefix per file, so a CRLF conversion would make every
+# hash there wrong on the next checkout.
+licenses/** -text

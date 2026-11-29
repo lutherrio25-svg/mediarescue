@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **Every component in the build now has its licence on the shelf, not just ffmpeg.** The notices
+  covered ffmpeg and mp3val and stopped there, while the installed `_internal` folder also carries
+  CPython (`python314.dll`), Tcl/Tk (`tcl90.dll`, `tcl9tk90.dll`), OpenSSL (`libcrypto-3-x64.dll`,
+  `libssl-3-x64.dll`), zlib, libffi, LibTomMath, libmpdec, liblzma, bzip2, Expat, Zstandard and the
+  Unicode tables — plus the PyInstaller bootloader inside both exes, which is GPL v2 with the
+  exception that makes freezing an MIT project legal. `THIRD-PARTY-NOTICES.md` now maps each shipped
+  file to its component and licence, and `licenses/` holds all thirteen texts verbatim, fetched from
+  upstream rather than retyped. The installer copies the whole folder with a wildcard, so the next
+  component does not need an `.iss` edit, and two tests hold it down: one requires every text and
+  component to be present, the other walks the built `_internal` folder and fails if any shipped
+  `.dll`/`.pyd` is missing from the notices.
 - **The licences now travel with the build.** The installed folder carried neither this project's
   MIT text nor the ffmpeg licence, and the README called the bundled ffmpeg "LGPL-2.1-or-later"
   while `ffmpeg -L` in the same folder printed version 3 (`--enable-version3`). `LICENSE`,

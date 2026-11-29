@@ -1,6 +1,8 @@
 """The Windows build and the wheel must not disagree about what version they are."""
 from pathlib import Path
 
+import pytest
+
 from mediarescue import __version__
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -177,32 +179,99 @@ def test_the_installer_and_the_exes_carry_the_same_icon():
     assert "SetupIconFile=mediarescue.ico" in iss, "the installer must not fall back to the Inno icon"
 
 
+LICENCE_TEXTS = {
+    "LGPL-3.0.txt": "GNU LESSER GENERAL PUBLIC LICENSE",
+    "APACHE-2.0.txt": "Apache License",
+    "PYTHON.txt": "PYTHON SOFTWARE FOUNDATION",
+    "PYINSTALLER.txt": "The PyInstaller licensing terms",
+    "TCL-TK.txt": "Regents of the University of California",
+    "ZLIB.txt": "Jean-loup Gailly",
+    "LIBFFI.txt": "libffi",
+    "LIBTOMMATH.txt": "unencumbered software released into the public domain",
+    "LIBMPDEC.txt": "Stefan Krah",
+    "XZ-UTILS.txt": "XZ Utils",
+    "EXPAT.txt": "Expat",
+    "ZSTD.txt": "Zstandard",
+    "UNICODE.txt": "UNICODE LICENSE",
+}
+
+# Every component the frozen build carries must be named in the notices. The list is by component,
+# not by file, because a Python upgrade renames python314.dll to python315.dll without changing who
+# the licence belongs to.
+NOTICED_COMPONENTS = (
+    "PyInstaller", "CPython", "Tcl/Tk", "OpenSSL", "zlib", "libffi", "LibTomMath",
+    "libmpdec", "liblzma", "bzip2", "Expat", "Zstandard", "Unicode", "FFmpeg",
+    "Microsoft Visual C++ Runtime",
+)
+
+
 def test_the_licences_ship_with_the_installer():
     """A binary handed to somebody else is a distribution, and a distribution owes the licence text.
 
-    The bundled ffmpeg is LGPL-3.0-or-later (the BtbN build is configured --enable-version3), so the
-    folder has to carry that text and say which build it is; this project's MIT text has to travel
-    too. Nothing in PyInstaller or Inno copies either one unless the spec and the .iss name them.
+    The bundle carries more than ffmpeg: the Python runtime, Tcl/Tk, OpenSSL and the C libraries
+    CPython links all travel inside the installer. Nothing in PyInstaller or Inno copies any of it
+    unless the spec and the .iss name it, so this test holds both ends down.
     """
     notices = (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
     assert "LGPL" in notices and "BtbN" in notices, "the notices must name the ffmpeg build"
     assert "--disable-libx264" in notices and "--disable-libx265" in notices, \
         "the notices must say no GPL-only codec is shipped"
+    missing = [name for name in NOTICED_COMPONENTS if name not in notices]
+    assert not missing, f"the notices never mention {missing}"
 
-    lgpl = (ROOT / "licenses" / "LGPL-3.0.txt").read_text(encoding="utf-8")
-    assert "GNU LESSER GENERAL PUBLIC LICENSE" in lgpl and "Version 3" in lgpl
+    for filename, marker in LICENCE_TEXTS.items():
+        path = ROOT / "licenses" / filename
+        assert path.is_file(), f"licenses/{filename} is missing"
+        text = path.read_text(encoding="utf-8")
+        # Collapse whitespace: a licence text that wraps mid-sentence still has to match its marker.
+        assert marker in " ".join(text.split()), \
+            f"licenses/{filename} does not look like the licence it claims to be"
+        assert len(text) > 500, f"licenses/{filename} is too short to be a real licence text"
+
+    # Provenance: a text nobody can trace back to upstream is a text nobody can audit.
+    sources = (ROOT / "licenses" / "SOURCES.md").read_text(encoding="utf-8")
+    for filename in LICENCE_TEXTS:
+        assert filename in sources, f"licenses/SOURCES.md does not say where {filename} came from"
 
     spec = (ROOT / "packaging" / "mediarescue.spec").read_text(encoding="utf-8")
     assert 'root / "THIRD-PARTY-NOTICES.md"' in spec, "the spec must bundle the notices"
     assert 'root / "licenses"' in spec, "the spec must bundle the licence text"
 
     iss = (ROOT / "packaging" / "mediarescue.iss").read_text(encoding="utf-8")
-    for name in ("LICENSE", "THIRD-PARTY-NOTICES.md", r"licenses\LGPL-3.0.txt"):
-        assert f'Source: "..\\{name}"' in iss, f"the installer does not copy {name}"
+    assert 'Source: "..\\LICENSE"' in iss, "the installer does not copy the MIT text"
+    assert 'Source: "..\\THIRD-PARTY-NOTICES.md"' in iss, "the installer does not copy the notices"
+    # A wildcard, not a file list: adding a licence text must not require editing the installer.
+    assert 'Source: "..\\licenses\\*"' in iss, "the installer does not copy the whole licenses/ folder"
 
     # The README named the wrong licence version once (LGPL-2.1 while the build said v3); this keeps
     # the two from drifting apart again.
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "LGPL-3.0-or-later" in readme, "README must state the licence the build actually carries"
     assert "LGPL-2.1" not in readme, "README still claims the old LGPL version"
+
+
+def test_no_bundled_binary_is_left_unlisted():
+    """Anything binary in the frozen folder owes a licence line, and this is where that gets checked.
+
+    The spec and the notices can agree with each other and still miss a DLL that PyInstaller pulled
+    in on its own. When a build is present, walk it and require every shipped .dll/.pyd to be named
+    in the notices; the allowlist below is for files that carry no licence of their own.
+    """
+    bundle = ROOT / "dist-exe" / "mediarescue" / "_internal"
+    if not bundle.is_dir():
+        pytest.skip("no local build to inspect (dist-exe/ is absent)")
+
+    notices = (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+    covered_elsewhere = {"python3.dll"}  # version-less alias of python314.dll
+    unlisted = []
+    for path in sorted(bundle.iterdir()):
+        name = path.name
+        if path.is_dir() or not name.lower().endswith((".dll", ".pyd")):
+            continue
+        if name in covered_elsewhere or name.startswith("api-ms-win-"):
+            continue
+        if name not in notices:
+            unlisted.append(name)
+    assert not unlisted, f"shipped but absent from THIRD-PARTY-NOTICES.md: {unlisted}"
+
 
