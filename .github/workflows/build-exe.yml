@@ -35,11 +35,25 @@ jobs:
 
       - name: fetch ffmpeg (shared LGPL build)
         shell: pwsh
+        env:
+          # Pinned on purpose. BtbN republishes the `latest` tag every day, so building against
+          # "latest" means the ffmpeg inside the installer changes without a commit, the version
+          # printed by `mediarescue doctor` drifts, and nobody can rebuild a release byte-comparably.
+          # Bump all three lines together (tag, file, digest) and re-run the licence check.
+          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-N-129398-gbfce5ca571-win64-lgpl-shared.zip
+          FFMPEG_SHA256: 5bb0543c39e4aa75e712fc778a101ef34a9b3d156ef2d971ffe30a1c711ffe38
         run: |
           $zip = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
           # Shared build: ffmpeg.exe and ffprobe.exe stay under a megabyte each and share one
           # avcodec/avformat/avfilter DLL set. Two static binaries were 336 MB of the 351 MB folder.
-          Invoke-WebRequest -Uri "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl-shared.zip" -OutFile $zip
+          Invoke-WebRequest -Uri $env:FFMPEG_URL -OutFile $zip
+          # The vendor binaries carry no Authenticode signature, so the digest is the only integrity
+          # gate there is. Fail closed: an unverified zip never reaches the installer.
+          $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+          if ($got -ne $env:FFMPEG_SHA256) {
+            throw "ffmpeg zip digest mismatch: expected $env:FFMPEG_SHA256, got $got"
+          }
+          Write-Host "ffmpeg zip digest verified: $got"
           Expand-Archive -Path $zip -DestinationPath (Join-Path $env:RUNNER_TEMP "ffmpeg")
           $bin = Get-ChildItem (Join-Path $env:RUNNER_TEMP "ffmpeg") -Directory |
                  Select-Object -First 1 | ForEach-Object { Join-Path $_.FullName "bin" }
@@ -125,11 +139,24 @@ jobs:
             ./packaging/sign.ps1 -Path dist-setup -Thumbprint $env:SIGNING_CERT_THUMBPRINT -Verify
           }
 
+      - name: checksum the installer
+        shell: pwsh
+        run: |
+          # A digest next to the file is what lets a user (and winget) verify a download without
+          # trusting the chat message or the README that quotes it. Also needed because the build
+          # is unsigned: the hash is the only thing that proves the exe is the one CI produced.
+          Get-ChildItem dist-setup\*.exe | ForEach-Object {
+            $hash = (Get-FileHash -Algorithm SHA256 -Path $_.FullName).Hash.ToLower()
+            "$hash  $($_.Name)" | Out-File -FilePath "$($_.FullName).sha256" -Encoding ascii
+            Get-Content "$($_.FullName).sha256"
+          }
+
       - uses: actions/upload-artifact@v4
         with:
           name: mediarescue-windows
           path: |
             dist-setup/*.exe
+            dist-setup/*.sha256
             dist-exe/mediarescue/mediarescue.exe
             dist-exe/mediarescue/mediarescue-window.exe
 
@@ -142,4 +169,4 @@ jobs:
           $tag = "${{ github.ref_name }}"
           gh release view $tag | Out-Null
           if ($LASTEXITCODE -ne 0) { gh release create $tag --title $tag --generate-notes }
-          gh release upload $tag (Get-ChildItem dist-setup\*.exe).FullName --clobber
+          gh release upload $tag (Get-ChildItem dist-setup\*.exe, dist-setup\*.sha256).FullName --clobber

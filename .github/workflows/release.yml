@@ -37,6 +37,15 @@ jobs:
           print(body[:400])
           PY
 
+      - name: checksums
+        run: |
+          # Same reason as the installer sidecar: an unsigned artefact's hash is its identity.
+          cd dist
+          for f in *; do
+            [ "$f" = "SHA256SUMS.txt" ] || sha256sum "$f"
+          done > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: publish the release
         env:
           GH_TOKEN: ${{ github.token }}

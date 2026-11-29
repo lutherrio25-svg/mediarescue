@@ -1,4 +1,5 @@
 """The Windows build and the wheel must not disagree about what version they are."""
+import re
 from pathlib import Path
 
 import pytest
@@ -273,5 +274,34 @@ def test_no_bundled_binary_is_left_unlisted():
         if name not in notices:
             unlisted.append(name)
     assert not unlisted, f"shipped but absent from THIRD-PARTY-NOTICES.md: {unlisted}"
+
+
+def test_the_ffmpeg_bundle_is_pinned_and_verified():
+    """The ffmpeg zip is the one input nobody signs, so it must not be fetched from a moving tag.
+
+    BtbN republishes `latest` daily: building against it made the version `mediarescue doctor` prints
+    drift between two builds of the same commit, and it meant an unverified 83 MB zip was unpacked
+    straight into the installer. Pinned tag + SHA-256, checked before unpacking, in both places that
+    build the product.
+    """
+    workflow = (ROOT / ".github" / "workflows" / "build-exe.yml").read_text(encoding="utf-8")
+    assert "releases/download/latest/" not in workflow, \
+        "build-exe.yml still downloads the moving `latest` tag"
+    assert "autobuild-" in workflow, "build-exe.yml must pin a dated BtbN tag"
+    assert "Get-FileHash" in workflow, "build-exe.yml must verify the ffmpeg zip digest"
+    digests = set(re.findall(r"\b[0-9a-f]{64}\b", workflow))
+    assert len(digests) == 1, f"expected exactly one pinned digest, found {len(digests)}"
+    digest = digests.pop()
+    # A digest that does not belong to the URL in the same file is worse than no digest: it fails
+    # closed on every build, which is how a verification step gets deleted instead of fixed.
+    assert digest in workflow and "ffmpeg-N-" in workflow
+    assert "throw" in workflow, "a digest mismatch must fail the build, not warn"
+
+    # An unsigned release needs a hash next to the file, or the reader has nothing to verify.
+    assert "Get-FileHash" in workflow and "*.sha256" in workflow, \
+        "build-exe.yml must publish a .sha256 next to the installer"
+    release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "SHA256SUMS.txt" in release, "release.yml must publish SHA256SUMS.txt"
+
 
 

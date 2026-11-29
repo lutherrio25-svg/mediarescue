@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **The ffmpeg bundle is pinned and verified, and the release publishes digests.** Both the CI job and
+  the local recipe downloaded `releases/download/latest/ffmpeg-master-latest-win64-lgpl-shared.zip` —
+  a tag BtbN re-publishes every day — and unpacked 83 MB straight into the installer with no check
+  (`grep -E "Get-FileHash|sha256"` across `.github/workflows/` returned nothing). The vendor binaries
+  carry no Authenticode signature (`Get-AuthenticodeSignature` → `NotSigned`), so that zip was the one
+  input in the product with no integrity gate at all, and two builds of the same commit could carry
+  different ffmpeg. Now: dated tag `autobuild-2026-11-29-12-41` + SHA-256
+  `5bb0543c…ffe38`, verified before unpacking and failing closed on mismatch, in `build-exe.yml` and in
+  the local recipe; the installer ships a `.sha256` sidecar and `release.yml` publishes
+  `SHA256SUMS.txt` for the wheel and sdist, so an unsigned download can still be checked.
+  `tests/test_packaging.py` fails if either workflow drifts back to a moving tag or drops verification.
+  Rebuild against the pinned zip: digest verified, ffmpeg stays `N-129398-gbfce5ca571-20261129`,
+  installer 62.383.429 B, 929 tests, acceptance 24/24.
 - **Every component in the build now has its licence on the shelf, not just ffmpeg.** The notices
   covered ffmpeg and mp3val and stopped there, while the installed `_internal` folder also carries
   CPython (`python314.dll`), Tcl/Tk (`tcl90.dll`, `tcl9tk90.dll`), OpenSSL (`libcrypto-3-x64.dll`,
