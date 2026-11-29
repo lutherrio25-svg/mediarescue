@@ -55,11 +55,12 @@ opens the window with that file already filled in.
 The installer carries a **shared LGPL build of ffmpeg** from
 [BtbN's FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) — one `ffmpeg.exe`, one
 `ffprobe.exe` and the shared libraries beside them — so nothing else has to be installed. That build
-is LGPL-2.1-or-later and runs as a separate program: mediarescue stays MIT, calls ffmpeg through
+is LGPL-3.0-or-later (the build is configured `--enable-version3`, which is what `ffmpeg -L` in the
+installed folder prints) and runs as a separate program: mediarescue stays MIT, calls ffmpeg through
 its command line only, and nothing in this repository is derived from ffmpeg. The static GPL pair
 used before was replaced on purpose (it was 336 MiB of two copies of the same codecs, and its
-GPL-only parts were never needed to repair a container); `ffmpeg -L` in the installed folder prints
-the licence the files actually carry.
+GPL-only parts were never needed to repair a container). What ships is spelled out file by file in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), together with the full text in `licenses/`.
 
 If you would rather have the command line and already use Python:
 

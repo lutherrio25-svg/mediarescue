@@ -175,3 +175,34 @@ def test_the_installer_and_the_exes_carry_the_same_icon():
 
     iss = (ROOT / "packaging" / "mediarescue.iss").read_text(encoding="utf-8")
     assert "SetupIconFile=mediarescue.ico" in iss, "the installer must not fall back to the Inno icon"
+
+
+def test_the_licences_ship_with_the_installer():
+    """A binary handed to somebody else is a distribution, and a distribution owes the licence text.
+
+    The bundled ffmpeg is LGPL-3.0-or-later (the BtbN build is configured --enable-version3), so the
+    folder has to carry that text and say which build it is; this project's MIT text has to travel
+    too. Nothing in PyInstaller or Inno copies either one unless the spec and the .iss name them.
+    """
+    notices = (ROOT / "THIRD-PARTY-NOTICES.md").read_text(encoding="utf-8")
+    assert "LGPL" in notices and "BtbN" in notices, "the notices must name the ffmpeg build"
+    assert "--disable-libx264" in notices and "--disable-libx265" in notices, \
+        "the notices must say no GPL-only codec is shipped"
+
+    lgpl = (ROOT / "licenses" / "LGPL-3.0.txt").read_text(encoding="utf-8")
+    assert "GNU LESSER GENERAL PUBLIC LICENSE" in lgpl and "Version 3" in lgpl
+
+    spec = (ROOT / "packaging" / "mediarescue.spec").read_text(encoding="utf-8")
+    assert 'root / "THIRD-PARTY-NOTICES.md"' in spec, "the spec must bundle the notices"
+    assert 'root / "licenses"' in spec, "the spec must bundle the licence text"
+
+    iss = (ROOT / "packaging" / "mediarescue.iss").read_text(encoding="utf-8")
+    for name in ("LICENSE", "THIRD-PARTY-NOTICES.md", r"licenses\LGPL-3.0.txt"):
+        assert f'Source: "..\\{name}"' in iss, f"the installer does not copy {name}"
+
+    # The README named the wrong licence version once (LGPL-2.1 while the build said v3); this keeps
+    # the two from drifting apart again.
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "LGPL-3.0-or-later" in readme, "README must state the licence the build actually carries"
+    assert "LGPL-2.1" not in readme, "README still claims the old LGPL version"
+

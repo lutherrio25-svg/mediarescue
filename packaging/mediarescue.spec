@@ -63,8 +63,18 @@ def _analysis(entry: str, excludes: list[str], binaries=None, datas=None):
     )
 
 
+# Licence files ride inside the build. A folder handed to somebody else is a distribution, and a
+# distribution owes the recipient the licence it is under -- both ours (MIT) and the one the bundled
+# ffmpeg carries (LGPL v3). Printers of `ffmpeg -L` are not a substitute for shipping the text.
+_licences = [
+    (str(root / "licenses"), "licenses"),
+    (str(root / "LICENSE"), "licenses"),
+    (str(root / "THIRD-PARTY-NOTICES.md"), "licenses"),
+]
+
 # The command line does not need Tk; leaving it out keeps that build honest about what it contains.
-a_cli = _analysis("entry.py", ["tkinter", "pytest", "_pytest"], binaries=_ffmpeg_binaries())
+a_cli = _analysis("entry.py", ["tkinter", "pytest", "_pytest"], binaries=_ffmpeg_binaries(),
+                  datas=[item for item in _licences if Path(item[0]).exists()])
 # The window needs Tk -- the dialogs, the clipboard, the font handling all come with it.
 # The .ico travels inside the build: Tk otherwise paints its own feather in the title bar and the
 # taskbar, no matter what icon the exe carries.

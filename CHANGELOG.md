@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **The licences now travel with the build.** The installed folder carried neither this project's
+  MIT text nor the ffmpeg licence, and the README called the bundled ffmpeg "LGPL-2.1-or-later"
+  while `ffmpeg -L` in the same folder printed version 3 (`--enable-version3`). `LICENSE`,
+  `THIRD-PARTY-NOTICES.md` (file by file, with the build configuration and the relinking note) and
+  `licenses/LGPL-3.0.txt` are now bundled by the spec and copied to `{app}\licenses` by the
+  installer, and `tests/test_packaging.py` fails if any of the three stops shipping.
+
 ## 0.14.0
 
 The window wears the product's own colours, and the download stops carrying two copies of ffmpeg.

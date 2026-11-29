@@ -42,6 +42,11 @@ ChangesEnvironment=no
 
 [Files]
 Source: "..\dist-exe\mediarescue\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; The licences are also copied somewhere a person can actually find them without opening
+; _internal: the MIT text this project is under, and the LGPL text the bundled ffmpeg carries.
+Source: "..\LICENSE"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "..\THIRD-PARTY-NOTICES.md"; DestDir: "{app}\licenses"; Flags: ignoreversion
+Source: "..\licenses\LGPL-3.0.txt"; DestDir: "{app}\licenses"; Flags: ignoreversion
 
 [InstallDelete]
 ; 0.13.0 shipped two static ffmpeg binaries (336 MB) and an older Python runtime; the shared ffmpeg
