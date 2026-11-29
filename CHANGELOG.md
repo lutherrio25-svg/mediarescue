@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.14.1
+
+Point release: the download is now built from a pinned ffmpeg and ships digests for every asset, and
+every component in it has its licence on the shelf.
 
 - **The ffmpeg bundle is pinned and verified, and the release publishes digests.** Both the CI job and
   the local recipe downloaded `releases/download/latest/ffmpeg-master-latest-win64-lgpl-shared.zip` —
