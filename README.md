@@ -117,7 +117,7 @@ mediarescue doctor
 ```
 mediarescue 0.14.1 — doctor
 
-  ok    python        3.14.9
+  ok    python        3.12.10
   ok    ffmpeg        ffmpeg version N-129398-gbfce5ca571-20261129
   ok    ffprobe       ffprobe version N-129398-gbfce5ca571-20261129
   opt   mp3val        not installed — damaged MP3 frame streams can be rebuilt
