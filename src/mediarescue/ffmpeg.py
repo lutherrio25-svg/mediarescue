@@ -7,6 +7,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .subproc import NO_WINDOW
+
 
 def _bundled(name: str) -> str | None:
     """A frozen build carries ffmpeg next to itself.
@@ -39,7 +41,7 @@ def have_ffmpeg() -> bool:
 
 def run(cmd: list[str], timeout: int = 1800) -> subprocess.CompletedProcess:
     return subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
-                          errors="replace", check=False)
+                          errors="replace", check=False, **NO_WINDOW)
 
 
 def remux(src: Path, dst: Path, timeout: int = 1800, ignore_index: bool = False) -> tuple[bool, str]:

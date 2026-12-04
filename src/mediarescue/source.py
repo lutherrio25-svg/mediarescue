@@ -31,6 +31,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from . import fetch
+from .subproc import NO_WINDOW
 
 TIMEOUT = 20
 # A HEAD request sieves these for a few KB each, so keeping the list long is cheap and it
@@ -241,7 +242,8 @@ def _search_tvly(query: str) -> list[str]:
     """The `tvly` CLI, when the user already has it signed in -- no key to paste."""
     command = [*_tvly_command(), "search", query.replace('"', " "), "--json"]
     try:
-        finished = subprocess.run(command, capture_output=True, text=True, timeout=90, check=False)
+        finished = subprocess.run(command, capture_output=True, text=True, timeout=90,
+                                  check=False, **NO_WINDOW)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise fetch.FetchError(f"tvly could not run: {exc}") from exc
     if finished.returncode != 0:
