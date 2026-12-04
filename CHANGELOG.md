@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.1
+
+- **The installer goes to `C:\Program Files\mediarescue` now — where a Windows program is expected
+  to live.** It was per-user (`%LOCALAPPDATA%\Programs`, `PrivilegesRequired=lowest`, no admin
+  prompt), which hid the app inside a user profile. Machine-wide is the honest default: one UAC
+  prompt at install time, machine Start Menu, everything else unchanged (ffmpeg bundled beside the
+  exes, uninstaller, no `PATH` editing). The winget manifest guard now tracks the era: manifests
+  for versions before 0.15.1 keep `Scope: user` (their installers were per-user), 0.15.1 and later
+  must say `Scope: machine`.
+
 ## 0.15.0
 
 - **No more terminal windows flashing from the windowed build.** `mediarescue-window.exe` owns no

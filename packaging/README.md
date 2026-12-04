@@ -8,7 +8,7 @@ entry.py            console launcher: absolute import, UTF-8 streams, exits with
 entry_gui.py        windowed launcher: same, but imports mediarescue.gui and has no console at all
 mediarescue.spec    PyInstaller, one folder, two exes sharing _internal/ (ffmpeg travels inside)
 version_info.txt    Explorer "Details" tab; tests/test_packaging.py fails if it drifts from __version__
-mediarescue.iss     Inno Setup: per-user install, Start Menu shortcuts, uninstaller
+mediarescue.iss     Inno Setup: machine-wide install (Program Files), Start Menu shortcuts, uninstaller
 ```
 
 Two exes, one folder: `mediarescue.exe` keeps the console (scripts, `doctor`, CI smoke test) and
@@ -39,10 +39,10 @@ env PATH="/c/Windows/system32" ./dist/mediarescue/mediarescue.exe doctor
 # 4. prove the window opens (this one needs a desktop; CI only checks that the file exists)
 ./dist/mediarescue/mediarescue-window.exe
 
-# 5. installer (Inno Setup 6; it is per-user on a normal install)
+# 5. installer (Inno Setup 6; admin, machine-wide into Program Files)
 mkdir -p dist-exe && cp -a dist/mediarescue dist-exe/
-"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.0 packaging/mediarescue.iss
-# -> dist-setup/mediarescue-0.15.0-setup.exe
+"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.1 packaging/mediarescue.iss
+# -> dist-setup/mediarescue-0.15.1-setup.exe
 ```
 
 Without `MEDIARESCUE_BUNDLE_FFMPEG_DIR` the spec falls back to `ffmpeg`/`ffprobe` from `PATH`, and the
