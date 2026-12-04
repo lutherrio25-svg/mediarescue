@@ -1,12 +1,13 @@
 ; Inno Setup script for the Windows build.
 ;
 ; The end goal is one file a non-technical person can double-click: mediarescue-<version>-setup.exe.
-; It installs per-user (no UAC prompt, no admin), puts ffmpeg beside the exe, and creates a Start
-; Menu shortcut. That shortcut opens the *window* build -- a program called from Explorer must not
-; flash a console at someone who has never opened one -- while the command line build sits beside
-; it for scripts and for anyone who prefers it.
+; It installs to Program Files (one UAC prompt, machine-wide -- where a Windows program is expected
+; to live), puts ffmpeg beside the exe, and creates Start Menu shortcuts. The main shortcut opens
+; the *window* build -- a program called from Explorer must not flash a console at someone who has
+; never opened one -- while the command line build sits beside it for scripts and for anyone who
+; prefers it.
 ;
-; Build: ISCC.exe /DAppVersion=0.15.0 packaging\mediarescue.iss   (from a dist-exe\mediarescue folder)
+; Build: ISCC.exe /DAppVersion=0.15.1 packaging\mediarescue.iss   (from a dist-exe\mediarescue folder)
 
 #define AppName "mediarescue"
 #define AppPublisher "Star Corps bks"
@@ -23,10 +24,13 @@ AppVersion={#AppVersion}
 AppVerName={#AppName} {#AppVersion}
 AppPublisher={#AppPublisher}
 AppSupportURL=https://github.com/lutherrio25-svg/mediarescue/issues
-DefaultDirName={localappdata}\Programs\mediarescue
+; Machine-wide on principle: a program belongs in Program Files, and one UAC prompt at install
+; time beats an app that lives invisibly inside a user profile. {autopf} resolves to
+; "C:\Program Files" on x64 (ArchitecturesInstallIn64BitMode below).
+DefaultDirName={autopf}\mediarescue
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
-PrivilegesRequired=lowest
+PrivilegesRequired=admin
 OutputDir=..\dist-setup
 OutputBaseFilename={#AppName}-{#AppVersion}-setup
 Compression=lzma2/max

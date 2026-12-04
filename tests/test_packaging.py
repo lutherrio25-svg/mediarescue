@@ -118,11 +118,19 @@ def test_the_winget_manifest_describes_the_installer_we_publish():
     digest = _field(inst, "InstallerSha256")
     assert len(digest) == 64 and set(digest) <= set("0123456789ABCDEF"), digest
 
-    # Per-user install: the .iss installs with PrivilegesRequired=lowest, so a manifest that claims
-    # machine scope would ask for an elevation the installer never needed.
+    # The manifest's Scope must match the installer that built its version. The .iss switched from
+    # per-user ({localappdata}, PrivilegesRequired=lowest) to Program Files machine-wide
+    # (PrivilegesRequired=admin) in 0.15.1; a manifest below that describes a per-user installer,
+    # 0.15.1 and later must claim machine scope or winget looks for the wrong Programs-and-Features
+    # entry and installs a second copy.
     iss = (ROOT / "packaging" / "mediarescue.iss").read_text(encoding="utf-8")
-    assert "PrivilegesRequired=lowest" in iss
-    assert _field(inst, "Scope") == "user"
+    assert "PrivilegesRequired=admin" in iss
+    assert "{autopf}" in iss
+    first_machine = (0, 15, 1)
+    if tuple(int(p) for p in newest.split(".")) >= first_machine:
+        assert _field(inst, "Scope") == "machine"
+    else:
+        assert _field(inst, "Scope") == "user"
 
     # Inno names the Programs-and-Features entry from AppVerName, so what winget must look for is
     # "mediarescue X.Y.Z" and not the bare AppName. Miss it and winget installs a second copy

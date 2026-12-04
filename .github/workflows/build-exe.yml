@@ -111,7 +111,7 @@ jobs:
         run: |
           choco install innosetup --no-progress -y
           $version = (& "dist-exe\mediarescue\mediarescue.exe" --version).Trim().Split(" ")[1]
-          # Inno installs per-machine on most images and per-user on some; both are fine.
+          # The installer is machine-wide (admin, Program Files) since 0.15.1.
           $iscc = @(
             "C:\Program Files (x86)\Inno Setup 6\ISCC.exe",
             "C:\Program Files\Inno Setup 6\ISCC.exe",
