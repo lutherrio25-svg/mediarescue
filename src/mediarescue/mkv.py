@@ -14,7 +14,7 @@ import mmap
 import re
 from pathlib import Path
 
-from . import ebml
+from . import av1, ebml, h264
 from .ffmpeg import remux
 from .reference import DERIVED_MARKS
 
@@ -30,6 +30,10 @@ BLOCK = 0xA1
 REFERENCE_BLOCK = 0xFB
 TRACK_ENTRY = 0xAE
 TRACK_NUMBER = 0xD7
+CODEC_ID = 0x86
+VIDEO = 0xE0
+PIXEL_WIDTH = 0xB0
+PIXEL_HEIGHT = 0xBA
 TIMESTAMP_SCALE = 0x2AD7B1
 DEFAULT_SCALE = 1_000_000  # ns per tick when Info says nothing
 
@@ -137,6 +141,7 @@ def _header(buf) -> dict | None:
         "tracks": bytes(buf[tracks.offset:tracks.end]),
         "scale": scale,
         "track_numbers": _track_numbers(buf, tracks),
+        "entries": _track_entries(buf, tracks),
     }
 
 
@@ -158,6 +163,30 @@ def _track_numbers(buf, tracks: ebml.Element) -> set[int]:
     return numbers
 
 
+def _track_entries(buf, tracks: ebml.Element) -> dict[int, dict]:
+    """Per track: the codec the reference declares, and for video its pixel geometry."""
+    out: dict[int, dict] = {}
+    for entry in ebml.children(buf, tracks.payload, tracks.end):
+        if entry.id != TRACK_ENTRY:
+            continue
+        item: dict = {"codec": None, "width": None, "height": None}
+        number = None
+        for field in ebml.children(buf, entry.payload, entry.end):
+            if field.id == TRACK_NUMBER:
+                number = ebml.uint(buf, field.payload, field.end - field.payload)
+            elif field.id == CODEC_ID:
+                item["codec"] = bytes(buf[field.payload:field.end]).decode("ascii", "replace")
+            elif field.id == VIDEO:
+                for sub in ebml.children(buf, field.payload, field.end):
+                    if sub.id == PIXEL_WIDTH:
+                        item["width"] = ebml.uint(buf, sub.payload, sub.end - sub.payload)
+                    elif sub.id == PIXEL_HEIGHT:
+                        item["height"] = ebml.uint(buf, sub.payload, sub.end - sub.payload)
+        if number:
+            out[number] = item
+    return out
+
+
 def _block_tracks(buf, cluster: dict) -> set[int]:
     """Track numbers referenced by the first cluster — what the transplant must cover."""
     numbers: set[int] = set()
@@ -173,6 +202,27 @@ def _block_tracks(buf, cluster: dict) -> set[int]:
                     if number:
                         numbers.add(number)
     return numbers
+
+
+def _block_samples(buf, cluster: dict, wanted: int) -> list[bytes]:
+    """Frame payloads for one track number in this cluster (laced blocks are skipped)."""
+    out: list[bytes] = []
+    for child in ebml.children(buf, cluster["payload"], cluster["end"]):
+        if child.id == SIMPLE_BLOCK:
+            blocks = [child]
+        elif child.id == BLOCK_GROUP:
+            blocks = [f for f in ebml.children(buf, child.payload, child.end) if f.id == BLOCK]
+        else:
+            continue
+        for block in blocks:
+            number, number_len = ebml.read_size(buf, block.payload)
+            start = block.payload + number_len + 3
+            if number != wanted or start > block.end:
+                continue
+            if buf[block.payload + number_len + 2] & 0x06:    # lacing flags
+                continue
+            out.append(bytes(buf[start:block.end]))
+    return out
 
 
 def _block_keyframe(buf, cluster: dict) -> bool | None:
@@ -270,6 +320,59 @@ def reference_candidates(src: Path, limit: int = 6, depth: int = 2) -> list[Path
 
 # --------------------------------------------------------------------------- repair
 
+CODEC_FOR_SNIFF = {"h264": "V_MPEG4/ISO/AVC", "av1": "V_AV1"}
+SNIFF_NAMES = {"h264": "H.264", "av1": "AV1"}
+SNIFF_SAMPLES = 24        # frames inspected before giving up on an in-band header
+
+
+def _payload_mismatch(dmg, clusters: list[dict], entries: dict, used: set[int]) -> str | None:
+    """The reference's word against the payload's own: refuse when they disagree.
+
+    A damaged Matroska states its true geometry in-band (an SPS before every IDR frame, an AV1
+    sequence header OBU in the first frames); a reference only *claims* it in `Tracks`. When both
+    are readable and disagree, the transplant would open and play at the wrong size — or as
+    garbage entirely — instead of failing, so it is refused here with the numbers named. When
+    the payload carries no in-band header there is nothing to compare and the transplant stands."""
+    for number in sorted(used):
+        entry = entries.get(number)
+        if not entry or not (entry["codec"] or "").startswith("V_"):
+            continue
+        samples: list[bytes] = []
+        for cluster in clusters:
+            samples += _block_samples(dmg, cluster, number)
+            if len(samples) >= SNIFF_SAMPLES:
+                break
+        samples = samples[:SNIFF_SAMPLES]
+        if not samples:
+            continue
+        codec = av1.sniff_video_codec(samples)
+        if codec == "unknown":
+            continue
+        want = CODEC_FOR_SNIFF[codec]
+        if entry["codec"] != want:
+            return (f"the damaged payload on track {number} is {SNIFF_NAMES[codec]} but the "
+                    f"reference says {entry['codec']}: the transplant would decode as garbage. "
+                    f"Point --reference at a file of the same source.")
+        width = height = None
+        for sample in samples:
+            try:
+                if codec == "h264":
+                    sps = h264.find_sps(sample)
+                    geo = h264.parse_sps(sps) if sps else None
+                else:
+                    geo = next((av1.parse_sequence_header(sample[p0:p1])
+                                for typ, _s, p0, p1 in av1.iter_obus(sample) if typ == 3), None)
+            except (ValueError, IndexError):
+                continue
+            if geo:
+                width, height = geo["width"], geo["height"]
+                break
+        if width and entry["width"] and (width, height) != (entry["width"], entry["height"]):
+            return (f"the damaged stream on track {number} is {width}x{height} but the "
+                    f"reference is {entry['width']}x{entry['height']}: the result would open and "
+                    f"play at the wrong size. Point --reference at a file of the same source.")
+    return None
+
 
 def salvage(src: Path, reference: Path, out: Path) -> dict:
     """Write a playable Matroska to `out` using `reference`'s track table. Never touches src."""
@@ -310,6 +413,11 @@ def _salvage(dmg, ref, out: Path, result: dict) -> dict:
                             f"garbage. Point --reference at a file of the same source.")
         return result
     result["tracks"] = sorted(used)
+
+    mismatch = _payload_mismatch(dmg, clusters, header["entries"], used)
+    if mismatch:
+        result["reason"] = mismatch
+        return result
 
     start = 0
     for index, cluster in enumerate(clusters):

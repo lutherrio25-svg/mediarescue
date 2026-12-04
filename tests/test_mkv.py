@@ -18,12 +18,13 @@ from mediarescue.report import Severity
 needs_ffmpeg = pytest.mark.skipif(not have_ffmpeg(), reason="ffmpeg/ffprobe not on PATH")
 
 
-def make_mkv(path, seconds=6, audio=True):
+def make_mkv(path, seconds=6, audio=True, size="160x120", codec="libx264", extra=()):
     cmd = ["ffmpeg", "-v", "error", "-y",
-           "-f", "lavfi", "-i", "testsrc2=size=160x120:rate=15"]
+           "-f", "lavfi", "-i", f"testsrc2=size={size}:rate=15"]
     if audio:
         cmd += ["-f", "lavfi", "-i", "sine=frequency=440"]
-    cmd += ["-t", str(seconds), "-c:v", "libx264", "-g", "15", "-pix_fmt", "yuv420p"]
+    cmd += ["-t", str(seconds), "-c:v", codec, "-g", "15", "-pix_fmt", "yuv420p"]
+    cmd += list(extra)
     if audio:
         cmd += ["-c:a", "aac"]
     cmd += [str(path)]
@@ -181,6 +182,76 @@ def test_a_reference_that_is_not_matroska_is_refused(tmp_path):
 
     assert not result["ok"]
     assert "Info and Tracks" in result["reason"]
+
+
+@needs_ffmpeg
+def test_a_reference_with_the_wrong_geometry_is_refused_by_name(tmp_path):
+    """A 160x120 reference for a 320x240 recording used to transplant silently wrong: the file
+    opened and played at the wrong size. The payload's own SPS settles it — repeat-headers=1
+    keeps that SPS in-band, which is what makes the comparison possible at all."""
+    clip = tmp_path / "good.mkv"
+    make_mkv(clip, seconds=4, size="320x240", extra=("-x264-params", "repeat-headers=1"))
+    broken = tmp_path / "cut.mkv"
+    cut_head(clip, broken)
+    stranger = tmp_path / "stranger.mkv"
+    make_mkv(stranger, seconds=4, size="160x120")
+
+    result = mkv.salvage(broken, stranger, tmp_path / "fixed.mkv")
+
+    assert not result["ok"]
+    assert "320x240" in result["reason"] and "160x120" in result["reason"]
+    assert not (tmp_path / "fixed.mkv").exists()
+
+
+@needs_ffmpeg
+def test_without_in_band_headers_the_transplant_stands_down(tmp_path):
+    """Plain x264 keeps SPS/PPS in CodecPrivate only, and the cut destroyed that. With no
+    in-band truth left, refusing would block the only repair that can work — so the guard
+    stands down and the transplant goes through (README still says: eyeball the result)."""
+    clip = tmp_path / "good.mkv"
+    make_mkv(clip, seconds=4, size="320x240")
+    broken = tmp_path / "cut.mkv"
+    cut_head(clip, broken)
+    stranger = tmp_path / "stranger.mkv"
+    make_mkv(stranger, seconds=4, size="160x120")
+
+    result = mkv.salvage(broken, stranger, tmp_path / "fixed.mkv")
+
+    assert result["ok"], result.get("reason")
+
+
+@needs_ffmpeg
+def test_a_reference_with_the_wrong_codec_is_refused_by_name(tmp_path):
+    """Track numbers can line up across files of different codecs; the payload knows better."""
+    clip = tmp_path / "good.mkv"
+    make_mkv(clip, seconds=4)
+    broken = tmp_path / "cut.mkv"
+    cut_head(clip, broken)
+    stranger = tmp_path / "stranger.mkv"
+    make_mkv(stranger, seconds=4, codec="libaom-av1",
+             extra=("-cpu-used", "8", "-crf", "50", "-deadline", "realtime"))
+
+    result = mkv.salvage(broken, stranger, tmp_path / "fixed.mkv")
+
+    assert not result["ok"]
+    assert "H.264" in result["reason"] and "AV1" in result["reason"]
+    assert not (tmp_path / "fixed.mkv").exists()
+
+
+@needs_ffmpeg
+def test_a_matching_reference_still_transplants_with_the_guard_in_place(tmp_path):
+    """The guard compares, it does not obstruct: same source geometry goes through."""
+    clip = tmp_path / "good.mkv"
+    make_mkv(clip, seconds=4, size="320x240", extra=("-x264-params", "repeat-headers=1"))
+    broken = tmp_path / "cut.mkv"
+    cut_head(clip, broken)
+    twin = tmp_path / "twin.mkv"
+    make_mkv(twin, seconds=4, size="320x240", extra=("-x264-params", "repeat-headers=1"))
+
+    result = mkv.salvage(broken, twin, tmp_path / "fixed.mkv")
+
+    assert result["ok"], result.get("reason")
+    assert decode_errors(tmp_path / "fixed.mkv") == []
 
 
 # --- candidate picking ------------------------------------------------------------------------
