@@ -17,7 +17,7 @@ heads, fragmented MP4s that lost their init segment, downloads that never finish
 is gone and no intact copy exists anywhere, it can search the web for the original upload and
 repair with that.
 
-![mediarescue in a terminal: scan a folder, then repair an AVI index and a cut-off AVI](docs/terminal.png?v=0.14.1)
+![mediarescue in a terminal: scan a folder, then repair an AVI index and a cut-off AVI](docs/terminal.png?v=0.15.0)
 
 The screenshot is a real session: `scan` on a folder holding one healthy MP4, one healthy MP3, one
 AVI whose `idx1` points at the wrong chunks, and one AVI whose index was cut off. Every line below a
@@ -43,7 +43,7 @@ The Start Menu gets two entries: **mediarescue** (the window) and **mediarescue 
 (the same program with a console, for scripts and for anyone who prefers typing). Both live in one
 folder and share one ffmpeg.
 
-![the mediarescue window: a dark app bar with the mark and the wordmark, the source it was given with the verdict it got, the buttons for the two actions, and a status bar reporting one repaired file](docs/window.png?v=0.14.1-brand)
+![the mediarescue window: a dark app bar with the mark and the wordmark, the source it was given with the verdict it got, the buttons for the two actions, and a status bar reporting one repaired file](docs/window.png?v=0.15.0-brand)
 
 The window is a shell around the same decisions the command line makes, not a second
 implementation: it takes its defaults from the command line's own parser and calls the same
@@ -115,7 +115,7 @@ mediarescue doctor
 ```
 
 ```
-mediarescue 0.14.1 — doctor
+mediarescue 0.15.0 — doctor
 
   ok    python        3.12.10
   ok    ffmpeg        ffmpeg version N-129398-gbfce5ca571-20261129
@@ -147,7 +147,7 @@ does not. That is a fair bar, and it means Windows will keep showing `Unknown pu
 installer downloads — that is the missing signature, not a problem with the file.
 
 What to do about it today: check the hash. GitHub lists a SHA-256 digest next to every asset, and
-`Get-FileHash .\mediarescue-0.14.1-setup.exe -Algorithm SHA256` reproduces it. A digest that matches
+`Get-FileHash .\mediarescue-0.15.0-setup.exe -Algorithm SHA256` reproduces it. A digest that matches
 proves the bytes are the ones CI built, which is the guarantee the signature would have carried.
 
 `docs/SIGNING.md` records the outcome, the exact wording of the rejection, what a re-application would
@@ -157,18 +157,18 @@ In the meantime, check the hash GitHub lists beside the asset (or the one in the
 running it:
 
 ```powershell
-Get-FileHash .\mediarescue-0.14.1-setup.exe -Algorithm SHA256
+Get-FileHash .\mediarescue-0.15.0-setup.exe -Algorithm SHA256
 ```
 
 ## All-in-one menu
 
 No flags to remember: run `mediarescue` with no arguments in a terminal and you get a menu.
 
-![mediarescue all-in-one menu: a highlighted row, plain-language hints, and arrow-key controls](docs/menu.png?v=0.14.1)
+![mediarescue all-in-one menu: a highlighted row, plain-language hints, and arrow-key controls](docs/menu.png?v=0.15.0)
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ mediarescue 0.14.1                                                           │
+│ mediarescue 0.15.0                                                           │
 │ repair damaged video and audio files; originals are never touched            │
 └──────────────────────────────────────────────────────────────────────────────┘
 
@@ -217,7 +217,7 @@ Read it left to right: what is wrong, how big, whether it can be rebuilt (`fix` 
 green or red in a terminal), and which file. The last line tells you the exact command to run next,
 with your own path already filled in. Add `--out report.json` to keep the full details.
 
-![mediarescue scan output: a header row, one coloured line per file, and the next command to run](docs/scan.png?v=0.14.1)
+![mediarescue scan output: a header row, one coloured line per file, and the next command to run](docs/scan.png?v=0.15.0)
 
 `C:\media` in that screenshot is a placeholder folder, not a real machine; the paths are otherwise
 exactly what the tool printed.
@@ -489,7 +489,7 @@ host or on the site it came from. Instead of hunting for it yourself:
 mediarescue source "D:/broken-file/clip.mp4"
 ```
 
-![mediarescue source: the file is diagnosed, the original is found online, the repair decodes cleanly](docs/source.png?v=0.14.1)
+![mediarescue source: the file is diagnosed, the original is found online, the repair decodes cleanly](docs/source.png?v=0.15.0)
 
 That screenshot is the output of a real run (a 30-second Big Buck Bunny clip whose `moov`
 box was cut off); the window frame around it is drawn for the README, and the shell prompt — user
@@ -580,8 +580,10 @@ This is a repair tool, not a magic wand:
   the reference's header, `Info` and `Tracks`, writes a `Segment` of unknown size, appends the
   damaged file's clusters from the first intact one, rebases every cluster timestamp to zero and
   drops the stale `Cues`, then remuxes so a fresh index is written. No re-encode; it refuses when
-  the reference has no `Info`/`Tracks`, when the damaged file has no cluster left, or when the
-  damaged clusters use a track number the reference does not define.
+  the reference has no `Info`/`Tracks`, when the damaged file has no cluster left, when the
+  damaged clusters use a track number the reference does not define, or when the reference's
+  codec or pixel geometry disagrees with what the payload's own in-band SPS / AV1 sequence
+  header says.
 - **carve** — the last resort when the index is gone *and* there is no reference file: walk the
   raw `mdat` for length-prefixed NAL units, rebuild an Annex-B stream and let ffmpeg write a
   fresh index. It needs two things the file may not have: **SPS/PPS in-band** (encoders usually
@@ -602,7 +604,11 @@ mediarescue fix damaged.mp4 -o rebuilt.mp4 --strategy carve --fps 30
 ### Honest limits
 
 - A reference must match the recording's codec configuration; a wrong one yields a file that
-  probes fine but decodes wrong. Always eyeball the result.
+  probes fine but decodes wrong. The transplant refuses a reference whose codec or pixel
+  geometry disagrees with the payload's own in-band headers (an H.264 SPS before IDR frames, an
+  AV1 sequence header OBU) and names both numbers — but plain x264 keeps its SPS in the lost
+  `CodecPrivate`, so when no in-band header survives there is nothing to compare and the
+  transplant stands. Always eyeball the result.
 - `ffprobe` reads headers, not pictures. Prove a repair with the full decode from step 3 and
   require **zero** output lines.
 - `corrupt-payload` is decided by parsing the first video sample: H.264 must tile as
@@ -615,9 +621,10 @@ mediarescue fix damaged.mp4 -o rebuilt.mp4 --strategy carve --fps 30
   input.
 - `mkv-headless` needs a reference that describes the same tracks: the transplant copies the
   reference's codec configuration, so a 1080p reference for a 720p recording produces a file that
-  opens and plays at the wrong geometry instead of failing. The automatic pick is tried and
-  decoded in full before it is accepted; a hand-picked `--reference` is trusted, so match the
-  source.
+  opens and plays at the wrong geometry instead of failing — refused by name when the damaged
+  clusters carry their own SPS / AV1 sequence header (see above), accepted when they do not. The
+  automatic pick is tried and decoded in full before it is accepted; a hand-picked `--reference`
+  is trusted, so match the source.
 - AV1 is cut at its own KEY_FRAME now, but a damaged AV1 head is only recoverable when a later
   keyframe exists **and** the sequence header travels in-band; otherwise nothing can decode it.
 - `carve` works only when SPS/PPS travel in-band and video samples are contiguous; it recovers
@@ -657,6 +664,18 @@ ruff check .                        # the rule set is pinned in pyproject.toml
 python -m pytest                    # fixtures are generated with ffmpeg; those tests skip without it
 python scripts/acceptance_check.py  # drives an installed CLI end to end, exit codes included
 python scripts/fuzz_check.py        # damages 7 file types 10 ways each; any traceback or false "fixed" fails
+```
+
+Building the double-clickable Windows app from source is three steps — the pinned ffmpeg bundle,
+PyInstaller, Inno Setup — and [packaging/README.md](packaging/README.md) carries the full recipe,
+including the SHA-256 the ffmpeg zip must match before it is unpacked:
+
+```bash
+# the pinned ffmpeg bundle (tag + digest verified -- see packaging/README.md), then:
+MEDIARESCUE_BUNDLE_FFMPEG_DIR="$PWD/ff-shared/bin" \
+  python -m PyInstaller packaging/mediarescue.spec --noconfirm --clean
+"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.0 packaging/mediarescue.iss
+# -> dist-setup/mediarescue-0.15.0-setup.exe
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed between versions, and

@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.15.0
+
+- **No more terminal windows flashing from the windowed build.** `mediarescue-window.exe` owns no
+  console, and Windows hands every console-subsystem child it spawns (ffmpeg, ffprobe, mp3val,
+  tvly) a brand-new one — so one scan popped a terminal per probe and a repair popped them again
+  per step. Every subprocess the package spawns now passes `CREATE_NO_WINDOW` (`mediarescue/subproc.py`,
+  applied at the three call sites: `ffmpeg.run`, `external.run_mp3val`, `source`'s tvly search).
+  Proven on the built app, not by reading code: during a full GUI scan+repair on the installed
+  windowed build, polling every visible window every 300 ms found exactly one new window — the app
+  itself. Tests pin the plumbing at every call site (945 passed).
+- **`salvage-mkv` refuses a reference that contradicts the payload, by name.** The transplant
+  copied the reference's `Tracks` on its word alone: a 160x120 reference for a 320x240 recording
+  produced a file that opened and played at the wrong size, and a reference whose video codec
+  disagreed decoded as garbage — both "working" outputs that quietly lie. The damaged payload
+  states its own truth in-band (an H.264 SPS before every IDR frame, an AV1 sequence header OBU),
+  so the transplant now sniffs up to 24 video frames per track and compares codec and pixel
+  geometry against the reference's `TrackEntry`; a disagreement refuses with both numbers in the
+  message. New `mediarescue/h264.py` reads the geometry out of the SPS (ITU-T H.264 §7.3.2.1.1,
+  cropping included — 160x120 is really 160x128 padded and cropped); `av1.py` already parsed the
+  sequence header. When no in-band header survives (plain x264 keeps its SPS in the destroyed
+  `CodecPrivate`) there is nothing to compare and the transplant stands, exactly as before —
+  tests pin that stand-down so it cannot silently become a refusal. Gate: **941 passed** (was
+  929), ruff clean; the SPS tests run against real encoder output, not hand-written bitstreams.
+
 ## 0.14.1
 
 Point release: the download is now built from a pinned ffmpeg and ships digests for every asset, and

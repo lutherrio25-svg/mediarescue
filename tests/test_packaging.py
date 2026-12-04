@@ -303,5 +303,15 @@ def test_the_ffmpeg_bundle_is_pinned_and_verified():
     release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "SHA256SUMS.txt" in release, "release.yml must publish SHA256SUMS.txt"
 
+    # The local recipe must pin the same zip as CI. A doc that still says `latest` invites the
+    # next person to rebuild against a moving tag, and a doc whose digest differs from CI's
+    # produces a local build that is quietly not the release build.
+    local = (ROOT / "packaging" / "README.md").read_text(encoding="utf-8")
+    assert "releases/download/latest/" not in local, \
+        "packaging/README.md still downloads the moving `latest` tag"
+    assert digest in local, "packaging/README.md must pin the same digest as build-exe.yml"
+    assert "sha256sum -c" in local, \
+        "packaging/README.md must verify the ffmpeg zip digest before unpacking"
+
 
 

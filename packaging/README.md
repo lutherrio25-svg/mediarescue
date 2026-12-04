@@ -19,11 +19,14 @@ because a program opened from Explorer must not flash a terminal at someone who 
 ## Locally
 
 ```bash
-# 1. get the same shared LGPL build CI uses, minus ffplay
-curl -L -o ff-shared.zip \
-  https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-lgpl-shared.zip
+# 1. the same pinned shared LGPL build CI uses, minus ffplay -- tag AND digest, together.
+#    BtbN republishes `latest` daily, so a moving tag made two builds of one commit ship
+#    different ffmpeg. Bump tag, file and digest here AND in build-exe.yml together.
+curl -fL --retry 3 -o ff-shared.zip \
+  https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-N-129398-gbfce5ca571-win64-lgpl-shared.zip
+echo "5bb0543c39e4aa75e712fc778a101ef34a9b3d156ef2d971ffe30a1c711ffe38  ff-shared.zip" | sha256sum -c -
 unzip -q ff-shared.zip -d ff-shared
-mv ff-shared/ffmpeg-master-latest-win64-lgpl-shared/bin ff-shared/bin
+mv ff-shared/ffmpeg-N-129398-gbfce5ca571-win64-lgpl-shared/bin ff-shared/bin
 rm -f ff-shared/bin/ffplay.exe
 
 # 2. build the folder (dist/mediarescue/, onedir — there is no dist/*.exe)
@@ -38,8 +41,8 @@ env PATH="/c/Windows/system32" ./dist/mediarescue/mediarescue.exe doctor
 
 # 5. installer (Inno Setup 6; it is per-user on a normal install)
 mkdir -p dist-exe && cp -a dist/mediarescue dist-exe/
-"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.14.1 packaging/mediarescue.iss
-# -> dist-setup/mediarescue-0.14.1-setup.exe
+"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.0 packaging/mediarescue.iss
+# -> dist-setup/mediarescue-0.15.0-setup.exe
 ```
 
 Without `MEDIARESCUE_BUNDLE_FFMPEG_DIR` the spec falls back to `ffmpeg`/`ffprobe` from `PATH`, and the
