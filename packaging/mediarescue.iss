@@ -31,7 +31,10 @@ DefaultDirName={autopf}\mediarescue
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
-OutputDir=..\dist-setup
+; Where the built installer lands. The owner collects every installer in D:\Downloads so nothing
+; stays scattered, so that is the default here; CI passes /O with its own path (build-exe.yml)
+; and keeps picking the file up from dist-setup.
+OutputDir=D:\Downloads
 OutputBaseFilename={#AppName}-{#AppVersion}-setup
 Compression=lzma2/max
 SolidCompression=yes

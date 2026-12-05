@@ -121,7 +121,9 @@ jobs:
           # The installer embeds the exes, but it is its own file with its own signature: an exe
           # signed inside an unsigned setup still makes the setup warn on download, so the setup is
           # signed in its own step below.
-          & $iscc "/DAppVersion=$version" "packaging\mediarescue.iss"
+          # /O overrides the .iss default (the owner's D:\Downloads installer collection): CI
+          # collects from dist-setup, so say that out loud here.
+          & $iscc "/O$((Get-Location).Path)\dist-setup" "/DAppVersion=$version" "packaging\mediarescue.iss"
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed" }
           Get-ChildItem dist-setup | Format-Table Name, Length
 

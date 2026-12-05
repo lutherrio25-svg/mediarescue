@@ -132,6 +132,12 @@ def test_the_winget_manifest_describes_the_installer_we_publish():
     else:
         assert _field(inst, "Scope") == "user"
 
+    # The .iss writes to the owner's D:\Downloads installer collection by default; CI must override
+    # that with /O or the workflow's dist-setup sign-and-upload steps find nothing.
+    workflow = (ROOT / ".github" / "workflows" / "build-exe.yml").read_text(encoding="utf-8")
+    assert "OutputDir=D:\\Downloads" in iss
+    assert "/O" in workflow, "build-exe.yml must override the installer output dir with /O"
+
     # Inno names the Programs-and-Features entry from AppVerName, so what winget must look for is
     # "mediarescue X.Y.Z" and not the bare AppName. Miss it and winget installs a second copy
     # beside the one already on disk instead of upgrading it.
