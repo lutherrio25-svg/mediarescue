@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **The File and Tools menus are gone — the operator looked at them and said "not needed".**
+  They only repeated the buttons and the tabs, and the window's own close button quits; Help
+  stays because updates and About have no other home. The copy-the-command-line item went with
+  its menu.
+
 ## 0.15.2
 
 - **The window stops repeating itself, and the terminal menu wears the brand.** File, size and

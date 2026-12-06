@@ -690,16 +690,8 @@ class App:
 
         opts = {"tearoff": 0, "bg": PANEL_HI, "fg": FG, "activebackground": HOVER,
                 "activeforeground": FG, "bd": 0, "font": _f(9)}
-        # Every action lives in exactly one place: opening files/folders is the buttons, the
-        # details are the tabs. The menus keep only what has no on-screen home.
-        file_menu = tk.Menu(self.root, **opts)
-        file_menu.add_command(label="Quit", command=self.root.destroy)
-        self._menubar_entry(bar, "File", file_menu)
-
-        tools = tk.Menu(self.root, **opts)
-        tools.add_command(label="Copy the command line for this file", command=self._copy_command)
-        self._menubar_entry(bar, "Tools", tools)
-
+        # No File or Tools menu: the buttons and tabs are those actions, and the window's own
+        # close button quits. Help stays because it has no on-screen home.
         help_menu = tk.Menu(self.root, **opts)
         help_menu.add_command(label="Check for updates…", command=lambda: self._about(check=True))
         help_menu.add_command(label="Release notes", command=lambda: self._open_url(RELEASES_URL))
@@ -1139,24 +1131,6 @@ class App:
             self.root.after(0, report)
 
         threading.Thread(target=worker, daemon=True).start()
-
-    def _copy_command(self) -> None:
-        target = self._typed_target()
-        if target is None:
-            self.status.set("Choose a file first.")
-            return
-        parts = [APP_NAME, "fix", f'"{target}"']
-        reference = self.ref_var.get().strip().strip('"')
-        if reference:
-            parts += ["--reference", f'"{reference}"']
-        strategy = self._strategy_value()
-        if strategy != "auto":
-            parts += ["--strategy", strategy]
-        if self.deep_var.get():
-            parts.append("--deep")
-        self.root.clipboard_clear()
-        self.root.clipboard_append(" ".join(parts))
-        self.status.set("The command line for this file is on the clipboard.")
 
     # ---------------------------------------------------------------- facts
     def _typed_target(self) -> Path | None:
