@@ -485,6 +485,10 @@ Notes that save a support round-trip:
 Most damaged downloads have an intact twin somewhere on the internet — the same upload on a file
 host or on the site it came from. Instead of hunting for it yourself:
 
+The search needs no API key: the Internet Archive, Wikimedia Commons and Openverse are asked
+directly over JSON (archive.org is where most originals of broken downloads live), with Tavily
+ahead of them if you happen to have a key and DuckDuckGo/Bing scraping behind.
+
 ```bash
 mediarescue source "D:/broken-file/clip.mp4"
 ```

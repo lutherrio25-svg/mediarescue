@@ -6,7 +6,8 @@ module asks the only question that matters: what was this file called, and where
 still live?
 
     identify    -> title from the filename and whatever metadata survived
-    search      -> web results for that title (Tavily if TAVILY_API_KEY is set, else DuckDuckGo)
+    search      -> web results for that title (keyless: Internet Archive, Commons, Openverse;
+                   Tavily if TAVILY_API_KEY is set; then DuckDuckGo/Bing as scraped fallbacks)
     harvest     -> direct media links and share links (TeraBox, MediaFire, ...) off those pages
     try         -> download each candidate, keep the first that probes as a plausible twin
 
@@ -263,9 +264,114 @@ def _search_tavily_or_skip(query: str) -> list[str]:
     return _search_tavily(query, key)
 
 
+# --- keyless structured sources ------------------------------------------------------------
+# Repair often only needs the file's own words: these three answer without an API key, over JSON
+# instead of scraped HTML, and they are exactly where originals live (the Internet Archive for
+# uploads and recordings, Commons for open media, Openverse for audio). Scraping can fail for
+# reasons that have nothing to do with the file; these cannot.
+
+MEDIA_SUFFIXES = (".mp4", ".mkv", ".m4v", ".webm", ".mov", ".avi", ".wmv", ".flv", ".ts",
+                  ".mp3", ".wav", ".flac", ".m4a", ".aac", ".ogg", ".opus", ".wma")
+
+
+def _get_json(url: str) -> dict:
+    try:
+        with urllib.request.urlopen(urllib.request.Request(url, headers=fetch._headers()),
+                                    timeout=TIMEOUT) as response:
+            return json.loads(response.read(4 << 20).decode("utf-8", "replace"))
+    except (urllib.error.URLError, ValueError) as exc:
+        raise fetch.FetchError(f"request failed: {exc}") from exc
+
+
+def parse_archive_search(payload: dict) -> list[str]:
+    """advancedsearch JSON -> item identifiers (the media lives inside those items)."""
+    found = []
+    for doc in payload.get("response", {}).get("docs", []):
+        ident = doc.get("identifier")
+        if ident:
+            found.append(ident)
+    return found
+
+
+def parse_archive_files(payload: dict) -> list[str]:
+    """Item metadata JSON -> direct download URLs for its media files, biggest first."""
+    ident = payload.get("dir", "") or (payload.get("metadata") or {}).get("identifier", "")
+    ident = ident.split("/")[-1]
+    if not ident:
+        return []
+    found: list[tuple[int, str]] = []
+    for item in payload.get("files", []):
+        name = item.get("name", "")
+        try:
+            size = int(item.get("size") or 0)
+        except ValueError:
+            size = 0
+        if name.lower().endswith(MEDIA_SUFFIXES) and size >= 1 << 20:
+            found.append((size, f"https://archive.org/download/{ident}/{urllib.parse.quote(name)}"))
+    return [url for _, url in sorted(found, reverse=True)]
+
+
+def parse_commons_files(payload: dict) -> list[str]:
+    """Commons generator=search JSON -> direct file URLs for video/audio results."""
+    found: list[tuple[int, str]] = []
+    for page in (payload.get("query") or {}).get("pages", {}).values():
+        for info in page.get("imageinfo", []):
+            mime, url = info.get("mime", ""), info.get("url", "")
+            try:
+                size = int(info.get("size") or 0)
+            except ValueError:
+                size = 0
+            if url and (mime.startswith("video/") or mime.startswith("audio/")) and size >= 1 << 20:
+                found.append((size, url))
+    return [url for _, url in sorted(found, reverse=True)]
+
+
+def parse_openverse_urls(payload: dict) -> list[str]:
+    """Openverse JSON -> direct media URLs (its catalogue is images and audio)."""
+    found = []
+    for item in payload.get("results", []):
+        url = item.get("url")
+        if url and str(url).startswith("http"):
+            found.append(url)
+    return found
+
+
+def _search_archive_org(query: str) -> list[str]:
+    """The Internet Archive, by file name: the place originals of broken downloads live."""
+    search_url = ("https://archive.org/advancedsearch.php?" + urllib.parse.urlencode(
+        {"q": query, "fl[]": "identifier", "rows": "5", "page": "1", "output": "json"}))
+    ids = parse_archive_search(_get_json(search_url))
+    found: list[str] = []
+    for ident in ids[:5]:
+        try:
+            found += parse_archive_files(_get_json(f"https://archive.org/metadata/{ident}"))
+        except fetch.FetchError:
+            continue
+    return found
+
+
+def _search_commons(query: str) -> list[str]:
+    """Wikimedia Commons: open movies, recordings and sounds, structured from the first call."""
+    url = ("https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "generator": "search", "gsrsearch": query, "gsrnamespace": "6",
+        "gsrlimit": "5", "prop": "imageinfo", "iiprop": "url|size|mime", "format": "json"}))
+    return parse_commons_files(_get_json(url))
+
+
+def _search_openverse(query: str) -> list[str]:
+    """Openverse: CC-licensed audio (and the odd file) without a key; stands aside on its
+    anonymous rate limit like any other backend that cannot answer."""
+    url = ("https://api.openverse.org/v1/audio/?" +
+           urllib.parse.urlencode({"q": query, "page_size": "10"}))
+    return parse_openverse_urls(_get_json(url))
+
+
 BACKENDS = (
     ("Tavily API", _search_tavily_or_skip),
     ("tvly CLI", _search_tvly),
+    ("Internet Archive", _search_archive_org),
+    ("Wikimedia Commons", _search_commons),
+    ("Openverse", _search_openverse),
     ("DuckDuckGo", _search_ddg),
     ("DuckDuckGo lite", _search_ddg_lite),
     ("Bing", _search_bing),

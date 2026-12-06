@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- **`source` search runs without any API key: three structured backends joined the cascade.**
+  Finding the original upload is the one repair step that needs the internet, and until now that
+  meant Tavily (keyed), the tvly CLI (keyed) or scraped DuckDuckGo/Bing HTML that breaks whenever
+  those pages change. The Internet Archive (advancedsearch + per-item metadata, the place
+  originals of broken downloads actually live), Wikimedia Commons (generator search with file
+  URLs and sizes) and Openverse (CC audio) now answer directly over JSON — keyless, between the
+  keyed engines and the scrapers, with candidates still matched by size and shape before any
+  download is trusted. Verified live: all three answer keyless; parsers are tested against canned
+  payloads so a payload change fails a test, not a repair.
+
 ## 0.15.1
 
 - **The installer goes to `C:\Program Files\mediarescue` now — where a Windows program is expected

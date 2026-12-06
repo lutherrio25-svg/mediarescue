@@ -188,3 +188,52 @@ def test_a_junk_link_on_a_page_does_not_stop_the_search():
             '<a href="https://www.terabox.com/s/1real">real</a>')
     found = source.extract_media_links(html)
     assert "https://www.terabox.com/s/1real" in found
+
+
+# --- keyless structured sources --------------------------------------------------------------
+
+def test_the_internet_archive_yields_direct_media_files():
+    search = {"response": {"docs": [{"identifier": "big-buck-bunny-720p"}, {"title": "no id"}]}}
+    assert source.parse_archive_search(search) == ["big-buck-bunny-720p"]
+    meta = {"dir": "/24/items/big-buck-bunny-720p",
+            "files": [{"name": "bbb 720p.mp4", "size": "250000000"},
+                      {"name": "notes.txt", "size": "1000"},
+                      {"name": "trailer.mp4", "size": "500000"}]}
+    # the big media file first; notes and the too-small trailer are not sources for a repair
+    assert source.parse_archive_files(meta) == [
+        "https://archive.org/download/big-buck-bunny-720p/bbb%20720p.mp4"]
+
+
+def test_commons_yields_direct_video_and_audio_files():
+    payload = {"query": {"pages": {
+        "1": {"imageinfo": [{"url": "https://upload.wikimedia.org/x/Big_Buck_Bunny.mp4",
+                             "size": "158008374", "mime": "video/mp4"}]},
+        "2": {"imageinfo": [{"url": "https://upload.wikimedia.org/y/sound.ogg",
+                             "size": "2000000", "mime": "audio/ogg"}]},
+        "3": {"imageinfo": [{"url": "https://upload.wikimedia.org/z/poster.jpg",
+                             "size": "5000000", "mime": "image/jpeg"}]}}}}
+    assert source.parse_commons_files(payload) == [
+        "https://upload.wikimedia.org/x/Big_Buck_Bunny.mp4",
+        "https://upload.wikimedia.org/y/sound.ogg"]
+
+
+def test_openverse_yields_direct_audio_urls():
+    payload = {"results": [{"url": "https://cdn.example/song.mp3"},
+                           {"url": "ftp://not-http"}, {"title": "no url"}]}
+    assert source.parse_openverse_urls(payload) == ["https://cdn.example/song.mp3"]
+
+
+def test_the_archive_searcher_follows_items_to_their_files(monkeypatch):
+    """Two steps (search, then per-item metadata) and one broken item never sinks the rest."""
+    from mediarescue import fetch
+
+    def fake_get(url):
+        if "advancedsearch" in url:
+            return {"response": {"docs": [{"identifier": "good-item"}, {"identifier": "bad-item"}]}}
+        if url.endswith("/bad-item"):
+            raise fetch.FetchError("metadata failed")
+        return {"dir": "/24/items/good-item", "files": [{"name": "clip.mkv", "size": "9000000"}]}
+
+    monkeypatch.setattr(source, "_get_json", fake_get)
+    assert source._search_archive_org("clip") == [
+        "https://archive.org/download/good-item/clip.mkv"]
