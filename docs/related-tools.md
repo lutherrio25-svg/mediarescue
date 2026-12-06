@@ -101,7 +101,7 @@ not do. Use it when the file no longer exists, not when it is damaged.
 | Gap | Best tool | Status |
 |---|---|---|
 | MP4 index lost, reference exists | `flatten` / `graft` here, `untrunc` for exotic codecs | covered, cross-checked |
-| MP3 damage | `mp3val` | **integrated** — used automatically when installed |
+| MP3 damage | `mp3val` | **integrated** — ships inside the installer, used automatically |
 | AVI index | `corrupt-index` + remux `+ignidx` here | **covered** — measured 382/382 entries |
 | MKV bookkeeping | `mkvmerge` | unmeasured, manual fallback |
 | AV1 head damage | `salvage` here (needs a later keyframe) | covered |

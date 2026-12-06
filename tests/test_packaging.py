@@ -196,6 +196,7 @@ def test_the_installer_and_the_exes_carry_the_same_icon():
 
 LICENCE_TEXTS = {
     "LGPL-3.0.txt": "GNU LESSER GENERAL PUBLIC LICENSE",
+    "GPL-3.0.txt": "GNU GENERAL PUBLIC LICENSE",
     "APACHE-2.0.txt": "Apache License",
     "PYTHON.txt": "PYTHON SOFTWARE FOUNDATION",
     "PYINSTALLER.txt": "The PyInstaller licensing terms",
@@ -215,7 +216,7 @@ LICENCE_TEXTS = {
 # the licence belongs to.
 NOTICED_COMPONENTS = (
     "PyInstaller", "CPython", "Tcl/Tk", "OpenSSL", "zlib", "libffi", "LibTomMath",
-    "libmpdec", "liblzma", "bzip2", "Expat", "Zstandard", "Unicode", "FFmpeg",
+    "libmpdec", "liblzma", "bzip2", "Expat", "Zstandard", "Unicode", "FFmpeg", "mp3val",
     "Microsoft Visual C++ Runtime",
 )
 
@@ -281,11 +282,11 @@ def test_no_bundled_binary_is_left_unlisted():
     unlisted = []
     for path in sorted(bundle.iterdir()):
         name = path.name
-        if path.is_dir() or not name.lower().endswith((".dll", ".pyd")):
+        if path.is_dir() or not name.lower().endswith((".dll", ".pyd", ".exe")):
             continue
         if name in covered_elsewhere or name.startswith("api-ms-win-"):
             continue
-        if name not in notices:
+        if name.lower() not in notices.lower():
             unlisted.append(name)
     assert not unlisted, f"shipped but absent from THIRD-PARTY-NOTICES.md: {unlisted}"
 
@@ -304,11 +305,12 @@ def test_the_ffmpeg_bundle_is_pinned_and_verified():
     assert "autobuild-" in workflow, "build-exe.yml must pin a dated BtbN tag"
     assert "Get-FileHash" in workflow, "build-exe.yml must verify the ffmpeg zip digest"
     digests = set(re.findall(r"\b[0-9a-f]{64}\b", workflow))
-    assert len(digests) == 1, f"expected exactly one pinned digest, found {len(digests)}"
-    digest = digests.pop()
-    # A digest that does not belong to the URL in the same file is worse than no digest: it fails
-    # closed on every build, which is how a verification step gets deleted instead of fixed.
-    assert digest in workflow and "ffmpeg-N-" in workflow
+    # One per pinned download: the ffmpeg bundle and mp3val. Each digest must belong to its URL in
+    # the same file -- a digest that matches nothing is worse than none, because it fails closed on
+    # every build and the step gets deleted instead of fixed.
+    assert len(digests) == 2, f"expected the ffmpeg and mp3val digests, found {len(digests)}"
+    assert "ffmpeg-N-" in workflow and "mp3val" in workflow, \
+        "both pinned downloads must name their artefacts"
     assert "throw" in workflow, "a digest mismatch must fail the build, not warn"
 
     # An unsigned release needs a hash next to the file, or the reader has nothing to verify.
@@ -317,15 +319,16 @@ def test_the_ffmpeg_bundle_is_pinned_and_verified():
     release = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "SHA256SUMS.txt" in release, "release.yml must publish SHA256SUMS.txt"
 
-    # The local recipe must pin the same zip as CI. A doc that still says `latest` invites the
+    # The local recipe must pin the same downloads as CI. A doc that still says `latest` invites the
     # next person to rebuild against a moving tag, and a doc whose digest differs from CI's
     # produces a local build that is quietly not the release build.
     local = (ROOT / "packaging" / "README.md").read_text(encoding="utf-8")
     assert "releases/download/latest/" not in local, \
         "packaging/README.md still downloads the moving `latest` tag"
-    assert digest in local, "packaging/README.md must pin the same digest as build-exe.yml"
+    for digest in digests:
+        assert digest in local, "packaging/README.md must pin the same digests as build-exe.yml"
     assert "sha256sum -c" in local, \
-        "packaging/README.md must verify the ffmpeg zip digest before unpacking"
+        "packaging/README.md must verify the zip digests before unpacking"
 
 
 

@@ -31,8 +31,15 @@ unzip -q ff-shared.zip -d ff-shared
 mv ff-shared/ffmpeg-N-129398-gbfce5ca571-win64-lgpl-shared/bin ff-shared/bin
 rm -f ff-shared/bin/ffplay.exe
 
+# 1b. mp3val (pinned, official SHA-256 from SourceForge's best_release.json): the MP3 frame
+#     validator that ships inside the installer. Only mp3val.exe travels, not the GUI frontend.
+curl -fL --retry 3 -o mp3val.zip \
+  'https://downloads.sourceforge.net/project/mp3val/mp3val-bundle/MP3val%200.1.8%20with%20MP3val-frontend%200.1.1%20included/mp3val-0.1.8_with_frontend-0.1.1-bin-win32.zip'
+echo "ad087fcecd98f6a61b0fc028320dc3059f26b18d931b37af9c9291ea75b62451  mp3val.zip" | sha256sum -c -
+unzip -q mp3val.zip -d mp3val
+
 # 2. build the folder (dist/mediarescue/, onedir — there is no dist/*.exe)
-MEDIARESCUE_BUNDLE_FFMPEG_DIR="$PWD/ff-shared/bin" \
+MEDIARESCUE_BUNDLE_FFMPEG_DIR="$PWD/ff-shared/bin" MEDIARESCUE_BUNDLE_MP3VAL_DIR="$PWD/mp3val" \
   python -m PyInstaller packaging/mediarescue.spec --noconfirm --clean
 
 # 3. prove it works with no ffmpeg on PATH

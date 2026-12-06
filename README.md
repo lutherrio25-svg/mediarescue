@@ -116,9 +116,9 @@ No Python on the machine? The published container already has ffmpeg inside:
 docker run --rm -v "D:/broken:/media" ghcr.io/lutherrio25-svg/mediarescue:latest scan /media
 ```
 
-Optional extra: put [`mp3val`](https://mp3val.sourceforge.net) on `PATH` (or set
-`MEDIARESCUE_MP3VAL`) and `fix` will rebuild damaged MP3 frame streams instead of only
-rewriting the container. Without it the tool still runs and says the damage was left alone.
+`mp3val` ships inside the installer — `fix` rebuilds damaged MP3 frame streams out of the box. A
+pip install finds it on `PATH` (or `MEDIARESCUE_MP3VAL` if you keep your own build); without it the
+tool still runs and says the damage was left alone.
 
 Or just ask the tool itself:
 
@@ -132,8 +132,8 @@ mediarescue 0.15.2 — doctor
   ok    python        3.12.10
   ok    ffmpeg        ffmpeg version N-129398-gbfce5ca571-20261129
   ok    ffprobe       ffprobe version N-129398-gbfce5ca571-20261129
-  opt   mp3val        not installed — damaged MP3 frame streams can be rebuilt
-                      -> download mp3val, or set MEDIARESCUE_MP3VAL to its path
+  ok    mp3val        C:\Program Files\mediarescue\_internal\mp3val.exe — damaged MP3 frame
+                      streams can be rebuilt
   ok    write access  C:\Users\you\Documents\mediarescue
   ok    disk space    49.8 GB free
 
@@ -666,7 +666,7 @@ Format specs and prior art this tool is built on:
 - [PNG specification (W3C)](https://www.w3.org/TR/png/) — signature and `IEND` check.
 - [JPEG, ITU-T T.81 (W3C copy)](https://www.w3.org/Graphics/JPEG/itu-t81.pdf) — SOI/EOI markers.
 - [Microsoft AVI RIFF File Reference](https://learn.microsoft.com/en-us/windows/win32/directshow/avi-riff-file-reference) — `LIST movi` chunk chain, the `idx1` entry layout and what its offsets are relative to; the basis of `avi.check`.
-- [mp3val](https://mp3val.sourceforge.net/) — the MPEG frame/Xing-header validator that `fix` drives for damaged MP3s.
+- [mp3val](https://mp3val.sourceforge.net/) — the MPEG frame/Xing-header validator that `fix` drives for damaged MP3s (ships inside the installer).
 - [MKVToolNix](https://mkvtoolnix.download/) — `mkvmerge`'s remux behaviour, the reference for what container rewriting can and cannot repair.
 - [DivFix++](https://www.divfix.org/) — the long-standing AVI index rebuilder; its approach is what `corrupt-index` now does internally.
 - [untrunc](https://github.com/anthwlock/untrunc) (fork of [ponchio/untrunc](https://github.com/ponchio/untrunc)) — the established reference-based MP4 repair tool, and the build that was measured against `flatten`; it handles more codecs than the original.

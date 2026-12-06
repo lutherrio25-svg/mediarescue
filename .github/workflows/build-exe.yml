@@ -62,6 +62,28 @@ jobs:
           "MEDIARESCUE_BUNDLE_FFMPEG_DIR=$bin" | Out-File -FilePath $env:GITHUB_ENV -Append
           & "$bin\ffmpeg.exe" -version | Select-Object -First 1
 
+      - name: fetch mp3val (pinned)
+        shell: pwsh
+        env:
+          # Pinned like ffmpeg: this zip is the one input nobody signs, and SourceForge publishes
+          # its SHA-256 in best_release.json. mp3val rebuilds damaged MP3 frame streams -- without
+          # it shipped, every MP3 repair needs the user to install a tool first.
+          MP3VAL_URL: https://downloads.sourceforge.net/project/mp3val/mp3val-bundle/MP3val%200.1.8%20with%20MP3val-frontend%200.1.1%20included/mp3val-0.1.8_with_frontend-0.1.1-bin-win32.zip
+          MP3VAL_SHA256: ad087fcecd98f6a61b0fc028320dc3059f26b18d931b37af9c9291ea75b62451
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP "mp3val.zip"
+          Invoke-WebRequest -Uri $env:MP3VAL_URL -OutFile $zip
+          $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+          if ($got -ne $env:MP3VAL_SHA256) {
+            throw "mp3val zip digest mismatch: expected $env:MP3VAL_SHA256, got $got"
+          }
+          Write-Host "mp3val zip digest verified: $got"
+          $dir = Join-Path $env:RUNNER_TEMP "mp3val"
+          Expand-Archive -Path $zip -DestinationPath $dir
+          # only the validator travels: the GUI frontend is not part of this product
+          $exe = Get-ChildItem $dir -Recurse -Filter "mp3val.exe" | Select-Object -First 1
+          "MEDIARESCUE_BUNDLE_MP3VAL_DIR=$($exe.DirectoryName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
       - name: build the folder
         run: pyinstaller --noconfirm --clean --workpath build-exe --distpath dist-exe packaging/mediarescue.spec
 

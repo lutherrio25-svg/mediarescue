@@ -9,6 +9,7 @@ against upstream: the leading bytes of the SHA-256 are given so a changed upstre
 | `APACHE-2.0.txt` | <https://www.apache.org/licenses/LICENSE-2.0.txt> | 11 358 | `cfc7749b96f63bd3` |
 | `EXPAT.txt` | <https://raw.githubusercontent.com/libexpat/libexpat/master/expat/COPYING> | 1 144 | `31b15de82aa19a84` |
 | `LGPL-3.0.txt` | <https://www.gnu.org/licenses/lgpl-3.0.txt> | 7 652 | `e3a994d82e644b03` |
+| `GPL-3.0.txt` | <https://www.gnu.org/licenses/gpl-3.0.txt> | 35 149 | `3972dc9744f6499f` |
 | `LIBFFI.txt` | <https://raw.githubusercontent.com/libffi/libffi/master/LICENSE> | 1 132 | `17b64dc60f3b6897` |
 | `LIBMPDEC.txt` | mpdecimal 2.5.1 release tarball, `LICENSE.txt` | 1 359 | `b07528d8b1dbf1e2` |
 | `LIBTOMMATH.txt` | <https://raw.githubusercontent.com/libtom/libtommath/master/LICENSE> | 1 257 | `2fa64b163659f419` |

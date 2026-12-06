@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **mp3val now ships inside the installer — MP3 repair works out of the box.** The frame-stream
+  rebuild that rescues damaged/mixed MP3s used to need a separate tool download; the pinned
+  official zip (digest verified before unpacking, like ffmpeg) now carries `mp3val.exe` in the
+  build, its GPL-3.0 text travels in `licenses/`, and the lookup order is bundled → PATH →
+  `MEDIARESCUE_MP3VAL` override.
 - **`get.ps1`: from a git checkout to the installed program in one command.** git carries the
   source by design (binaries in history make every clone carry them forever), so the checkout now
   ships the bridge: it fetches the newest release's installer, verifies its SHA-256 against the

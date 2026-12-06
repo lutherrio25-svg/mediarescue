@@ -50,6 +50,21 @@ def _ffmpeg_binaries() -> list[tuple[str, str]]:
     return [(_tool("ffmpeg"), "."), (_tool("ffprobe"), ".")]
 
 
+def _mp3val_binary() -> list[tuple[str, str]]:
+    """mp3val rebuilds damaged MP3 frame streams; bundling it closes the repair gap that used to
+    need a separate download. Found through MEDIARESCUE_BUNDLE_MP3VAL_DIR (CI downloads the pinned
+    zip), otherwise from PATH, otherwise omitted: it stays a tool the repair drives when present,
+    never a requirement."""
+    directory = os.environ.get("MEDIARESCUE_BUNDLE_MP3VAL_DIR")
+    if directory:
+        exe = Path(directory) / "mp3val.exe"
+        if not exe.is_file():
+            raise SystemExit(f"MEDIARESCUE_BUNDLE_MP3VAL_DIR is missing: {exe}")
+        return [(str(exe), ".")]
+    found = shutil.which("mp3val")
+    return [(found, ".")] if found else []
+
+
 def _analysis(entry: str, excludes: list[str], binaries=None, datas=None):
     return Analysis(
         [str(root / "packaging" / entry)],
@@ -73,7 +88,8 @@ _licences = [
 ]
 
 # The command line does not need Tk; leaving it out keeps that build honest about what it contains.
-a_cli = _analysis("entry.py", ["tkinter", "pytest", "_pytest"], binaries=_ffmpeg_binaries(),
+a_cli = _analysis("entry.py", ["tkinter", "pytest", "_pytest"],
+                  binaries=_ffmpeg_binaries() + _mp3val_binary(),
                   datas=[item for item in _licences if Path(item[0]).exists()])
 # The window needs Tk -- the dialogs, the clipboard, the font handling all come with it.
 # The .ico travels inside the build: Tk otherwise paints its own feather in the title bar and the

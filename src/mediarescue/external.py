@@ -23,7 +23,16 @@ def find_tool(name: str, env_var: str) -> str | None:
 
 
 def mp3val_path() -> str | None:
-    return find_tool("mp3val", "MEDIARESCUE_MP3VAL")
+    """The MP3 frame validator: env override, then the bundled copy in the frozen build, then PATH.
+
+    Shipping it inside the installer closes the one repair gap that used to need a separate
+    download; the override stays for people who keep their own build."""
+    override = os.environ.get("MEDIARESCUE_MP3VAL")
+    if override:
+        candidate = Path(override)
+        return str(candidate) if candidate.exists() else None
+    from .ffmpeg import _bundled
+    return _bundled("mp3val") or shutil.which("mp3val")
 
 
 def run_mp3val(tool: str, path: Path, timeout: int = 900) -> tuple[bool, str]:

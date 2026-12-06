@@ -3,11 +3,11 @@
 mediarescue itself is MIT licensed — see [LICENSE](LICENSE). This file says, file by file, what
 else travels inside the installer and under which licence.
 
-The short version: **one media component** (ffmpeg, LGPL v3), **one packaging tool** (PyInstaller,
-GPL v2 with an exception that explicitly allows this), and **the Python runtime and the C libraries
-CPython itself links** (PSF plus the usual permissive set). Every licence text referenced below is
-in `licenses/`, both next to this file and inside `_internal\licenses\`, and the installer copies
-them to `{app}\licenses\`.
+The short version: **two media components** (ffmpeg, LGPL v3; mp3val, GPL v3), **one packaging tool**
+(PyInstaller, GPL v2 with an exception that explicitly allows this), and **the Python runtime and
+the C libraries CPython itself links** (PSF plus the usual permissive set). Every licence text
+referenced below is in `licenses/`, both next to this file and inside `_internal\licenses\`, and
+the installer copies them to `{app}\licenses\`.
 
 ## What ships, and under what
 
@@ -29,6 +29,7 @@ them to `{app}\licenses\`.
 | `unicodedata.pyd` | **Unicode Character Database** | Unicode-3.0 | [`licenses/UNICODE.txt`](licenses/UNICODE.txt) |
 | `VCRUNTIME140.dll`, `VCRUNTIME140_1.dll` | **Microsoft Visual C++ Runtime** | Microsoft redistributable terms | not reproduced; see below |
 | `ffmpeg.exe`, `ffprobe.exe`, `avcodec-63.dll`, `avformat-63.dll`, `avutil-61.dll`, `avfilter-12.dll`, `avdevice-63.dll`, `swresample-7.dll`, `swscale-10.dll` | **FFmpeg** | LGPL-3.0-or-later | [`licenses/LGPL-3.0.txt`](licenses/LGPL-3.0.txt) |
+| `mp3val.exe` | **mp3val 0.1.8** | GPL-3.0-or-later | [`licenses/GPL-3.0.txt`](licenses/GPL-3.0.txt) |
 
 `mediarescue doctor` prints the exact ffmpeg and ffprobe version in the installed folder, so the
 build described here can be checked against the one actually on disk. Where each licence text was
