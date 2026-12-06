@@ -73,8 +73,12 @@ GPL-only parts were never needed to repair a container). What ships is spelled o
 If you would rather have the command line and already use Python:
 
 ```bash
-pip install "git+https://github.com/lutherrio25-svg/mediarescue.git"
+python -m pip install "git+https://github.com/lutherrio25-svg/mediarescue.git"
 ```
+
+(`python -m pip`, not bare `pip`: on Windows a bare `pip` is often the Microsoft Store stub that
+opens the Store and installs nothing. If `python` itself answers "not found" or opens the Store,
+install Python 3.10+ from python.org first and tick "Add python.exe to PATH".)
 
 Requires Python 3.10+ and `ffmpeg` + `ffprobe` on your `PATH`:
 
