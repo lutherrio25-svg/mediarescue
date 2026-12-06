@@ -155,7 +155,7 @@ def test_the_free_signing_route_is_documented_and_inert():
 
 def test_the_frozen_launcher_keeps_the_exit_code_and_the_utf8_streams():
     text = (ROOT / "packaging" / "entry.py").read_text(encoding="utf-8")
-    assert "raise SystemExit(main())" in text, "the CLI's verdict is its exit code"
+    assert "raise SystemExit(main())" in text, "the CLI's diagnosis is its exit code"
     assert 'encoding="utf-8"' in text, "a frozen build must print the same bytes as the wheel"
 
 

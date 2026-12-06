@@ -187,7 +187,7 @@ def inspect(src: Path, deep: bool = False) -> dict:
 def repair_one(src: Path, reference: Path | None = None, deep: bool = False, *,
                strategy: str | None = None, fps: float | None = None,
                max_tries: int | None = None, output_dir: Path | None = None) -> dict:
-    """Repair one file and return the verdict the command line would print. Never raises."""
+    """Repair one file and return the diagnosis the command line would print. Never raises."""
     from .cli import _discard_written, _gate_reason, _repair, _result_ok, build_parser
     from .diagnose import diagnose
     from .ffmpeg import have_ffmpeg
@@ -690,20 +690,13 @@ class App:
 
         opts = {"tearoff": 0, "bg": PANEL_HI, "fg": FG, "activebackground": HOVER,
                 "activeforeground": FG, "bd": 0, "font": _f(9)}
+        # Every action lives in exactly one place: opening files/folders is the buttons, the
+        # details are the tabs. The menus keep only what has no on-screen home.
         file_menu = tk.Menu(self.root, **opts)
-        file_menu.add_command(label="Open source…", command=self._choose_file)
-        file_menu.add_command(label="Open a folder…", command=self._choose_folder)
-        file_menu.add_separator()
-        file_menu.add_command(label="Open the results folder", command=self._open_folder)
-        file_menu.add_separator()
         file_menu.add_command(label="Quit", command=self.root.destroy)
         self._menubar_entry(bar, "File", file_menu)
 
         tools = tk.Menu(self.root, **opts)
-        tools.add_command(label="Diagnosis details",
-                          command=lambda: self.tabs.select(self.tab_diag))
-        tools.add_command(label="Repair options", command=lambda: self.tabs.select(self.tab_opt))
-        tools.add_separator()
         tools.add_command(label="Copy the command line for this file", command=self._copy_command)
         self._menubar_entry(bar, "Tools", tools)
 
@@ -872,9 +865,10 @@ class App:
         # tkinter arrives as a parameter here, so the element types stay unannotated.
         self.fact_vars: dict = {}
         self.fact_labels: dict = {}
-        rows = [("file", "File"), ("size", "Size"), ("kind", "Container"),
-                ("duration", "Duration"), ("video", "Video"), ("audio", "Audio"),
-                ("verdict", "Verdict"), ("write", "Output")]
+        # File, size and container live on the source card above; the diagnosis value is printed
+        # once, here — the Diagnosis tab carries the detail notes, not a second copy of the line.
+        rows = [("duration", "Duration"), ("video", "Video"), ("audio", "Audio"),
+                ("diagnosis", "Diagnosis"), ("write", "Output")]
         half = (len(rows) + 1) // 2
         header = tk.Label(frame, text="WHAT IS IN THE FILE", bg=PANEL, fg=DIM, font=_f(8, "bold"),
                           anchor="w")
@@ -886,7 +880,7 @@ class App:
                      anchor="w").grid(row=line + 1, column=base, sticky="w", pady=2)
             var = tk.StringVar(value="—")
             value = tk.Label(frame, textvariable=var, bg=PANEL,
-                             fg=DIM if key == "verdict" else FG,
+                             fg=DIM if key == "diagnosis" else FG,
                              font=_f(9), anchor="w", justify="left")
             value.grid(row=line + 1, column=base + 1, sticky="w", pady=2,
                        padx=(0, 34 if block == 0 else 0))
@@ -961,7 +955,7 @@ class App:
         scroll = self.ttk.Scrollbar(frame, orient="vertical", command=self.log.yview)
         scroll.grid(row=0, column=1, sticky="ns")
         self.log.configure(yscrollcommand=scroll.set)
-        self._write_log("Progress and the verdict for each file will appear here.")
+        self._write_log("Progress and the diagnosis for each file will appear here.")
 
     # ---------------------------------------------------------------- picking
     _MEDIA_TYPES = ("*.mp4 *.mkv *.mov *.avi *.m4v *.webm *.flv *.mp3 *.m4a "
@@ -1177,7 +1171,7 @@ class App:
         return "auto"
 
     def _reference_typed(self, *_args) -> None:
-        """Re-read the verdict once the typing stops, not on every key."""
+        """Re-read the diagnosis once the typing stops, not on every key."""
         if self._ref_job is not None:
             self.root.after_cancel(self._ref_job)
         self._ref_job = self.root.after(400, self._refresh_facts)
@@ -1204,23 +1198,20 @@ class App:
             return
         self.duration_label.configure(
             text=facts["duration_text"] if facts["duration_text"] != "—" else "")
-        self.fact_vars["file"].set(facts["name"])
-        self.fact_vars["size"].set(facts["size_text"])
-        self.fact_vars["kind"].set(facts["kind"])
         self.fact_vars["duration"].set(facts["duration_text"])
         self.fact_vars["video"].set(facts["video"])
         self.fact_vars["audio"].set(facts["audio"])
         if facts["error"]:
-            self.fact_vars["verdict"].set(facts["error"])
-            self.fact_labels["verdict"].configure(fg=BAD)
+            self.fact_vars["diagnosis"].set(facts["error"])
+            self.fact_labels["diagnosis"].configure(fg=BAD)
             self.source_info.configure(text=facts["error"])
             return
-        verdict = facts["severity_text"]
+        diagnosis = facts["severity_text"]
         if facts["needs_reference"]:
-            verdict += (" — reference chosen" if self.ref_var.get().strip()
+            diagnosis += (" — reference chosen" if self.ref_var.get().strip()
                         else " — needs a reference file")
-        self.fact_vars["verdict"].set(verdict)
-        self.fact_labels["verdict"].configure(fg=facts["tone"])
+        self.fact_vars["diagnosis"].set(diagnosis)
+        self.fact_labels["diagnosis"].configure(fg=facts["tone"])
         self.fact_vars["write"].set(facts["would_write"])
         bits = [facts["size_text"], facts["kind"]]
         if facts["duration_text"] != "—":
@@ -1229,7 +1220,7 @@ class App:
             if facts[key] not in ("—", "none"):
                 bits.append(facts[key])
         self.source_info.configure(text=" · ".join(b for b in bits if b))
-        self.diag_head.configure(text=f"{verdict}  ·  {facts['name']}", fg=facts["tone"])
+        self.diag_head.configure(text=facts["name"], fg=facts["tone"])
         self._set_notes(facts["notes"] or ["nothing to report"])
         if facts["needs_reference"] and not self.ref_var.get().strip():
             self.status.set("This damage needs a file that still plays: pick one under Reference.")

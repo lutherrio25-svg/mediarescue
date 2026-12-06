@@ -253,7 +253,7 @@ def test_fix_refuses_to_write_the_repair_over_the_original(tmp_path, capsys, mon
 
 
 def test_a_written_file_ffmpeg_cannot_open_is_not_ok(tmp_path, monkeypatch):
-    """A probe that cannot read the output is the same verdict as a decode that failed."""
+    """A probe that cannot read the output is the same diagnosis as a decode that failed."""
     result = _repair_with(tmp_path, monkeypatch,
                           {"ok": False, "duration": 0.0, "streams": []},
                           (True, 0, ""))
@@ -275,7 +275,7 @@ def test_the_brief_line_names_the_decode_failure(tmp_path, monkeypatch, capsys):
 
 
 def test_the_json_that_fix_prints_is_json(tmp_path, capsys, monkeypatch):
-    """stdout of `fix` is the verdict. A prose line in front of it is a broken contract:
+    """stdout of `fix` is the diagnosis. A prose line in front of it is a broken contract:
     `mediarescue fix clip.mp4 | jq .` used to die on line 1 of otherwise valid JSON."""
     from mediarescue import cli
 

@@ -190,7 +190,7 @@ def test_the_window_can_actually_be_built():
         # The tabs are the four the window promises: facts, why, options, log.
         assert [app.tabs.tab(i, "text") for i in range(app.tabs.index("end"))] == [
             "Summary", "Diagnosis", "Options", "Activity Log"]
-        assert app.log is not None and app.fact_vars["file"] is not None
+        assert app.log is not None and app.fact_vars["duration"] is not None
         # No native menu bar: Windows draws that one in its own colours and it comes out white.
         assert not app.root.cget("menu")
         assert app.menubar.cget("bg") == gui.MENU

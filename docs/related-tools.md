@@ -25,7 +25,7 @@ untrunc working.mp4 broken.mp4      # writes broken.mp4_fixed.mp4
 | `untrunc` | 4.040 s | **3** (`missing picture in access unit`, `no frame!`) |
 | `mediarescue flatten` | 4.097 s | **0** |
 
-Verdict: for the damage classes this tool understands, `flatten` is cleaner. Reach for `untrunc`
+Diagnosis: for the damage classes this tool understands, `flatten` is cleaner. Reach for `untrunc`
 when `mediarescue` *refuses* — HEVC/GoPro/Sony XAVC recordings, or files where SPS/PPS only ever
 existed in the lost index. Download: <https://github.com/anthwlock/untrunc/releases>.
 
@@ -45,7 +45,7 @@ before:  2 decode error lines
 after:   0 decode error lines, file rebuilt
 ```
 
-Verdict: this is the one tool that closes a gap `mediarescue` openly has — damage inside MP3 is
+Diagnosis: this is the one tool that closes a gap `mediarescue` openly has — damage inside MP3 is
 detected by `scan --deep` but cannot be repaired by rewriting the container.
 
 **Now wired in.** `fix --deep damaged.mp3 -o fixed.mp3` runs `mp3val -f -nb` on a copy and then
@@ -63,7 +63,7 @@ non-PATH copy with `MEDIARESCUE_MP3VAL`.
 
 Rebuilds a broken AVI index (`idx1`) and strips dead sections. Windows-only, last release 2010.
 
-Verdict: **no longer needed for the index case.** AVI has no mandatory central index — libavformat
+Diagnosis: **no longer needed for the index case.** AVI has no mandatory central index — libavformat
 rescans `movi`, so a file whose `idx1` was cut off still plays, and a header scan sees nothing
 wrong. Two index failures are worth reporting, and both are now handled here:
 
@@ -82,7 +82,7 @@ and writes a fresh one. `DivFix++` still has a place for AVI files whose *pictur
 `mkvmerge -o fixed.mkv damaged.mkv` re-muxes the file, which rebuilds cues and the segment index.
 It cannot repair damaged payload, only the container bookkeeping.
 
-Verdict: **not measured** — the portable build is a 40 MB 7z and nothing on this machine can
+Diagnosis: **not measured** — the portable build is a 40 MB 7z and nothing on this machine can
 extract it. Worth trying for MKV files that play but refuse to seek.
 
 ## Raw-disk carving — PhotoRec

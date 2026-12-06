@@ -15,7 +15,7 @@ MAX_ENTRIES = 20000
 
 
 def check(path: str | Path) -> dict | None:
-    """None when the file is not RIFF/AVI, else a verdict on its index."""
+    """None when the file is not RIFF/AVI, else a diagnosis on its index."""
     p = Path(path)
     try:
         size = p.stat().st_size

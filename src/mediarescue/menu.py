@@ -14,6 +14,7 @@ session without a terminal.
 """
 from __future__ import annotations
 
+import re
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -72,6 +73,8 @@ to be AV1."""
 # Windows consoles still default to a legacy code page often enough that a box-drawing character
 # raises UnicodeEncodeError and kills the menu, so the frame degrades to ASCII instead.
 
+_ANSI = re.compile(r"\033\[[0-9;]*m")
+
 _UNICODE = {
     "tl": "\u250c", "tr": "\u2510", "bl": "\u2514", "br": "\u2518",
     "h": "\u2500", "v": "\u2502", "sel": "\u25b8",
@@ -105,7 +108,10 @@ def _row(key: str, label: str, marker: str, paint=None) -> str:
     so the hint column cannot drift by a space between the highlighted row and the rest."""
     number, hint = f"{key:>2}", HINTS.get(key, "")
     if paint is not None:
-        number, hint = paint(number, "yellow"), paint(hint, "dim")
+        number = paint(number, "accent")
+        label = paint(label.ljust(_label_width()), "bold")
+        hint = paint(hint, "dim")
+        return f"  {marker}{number}  {label}  {hint}"
     return f"  {marker}{number}  {label.ljust(_label_width())}  {hint}"
 
 
@@ -128,7 +134,9 @@ def _box(lines: list[str], width: int, paint) -> list[str]:
     g = _glyphs()
     out = [paint(g["tl"] + g["h"] * (width + 2) + g["tr"], "dim")]
     for line in lines:
-        pad = " " * max(0, width - len(line))
+        # pad against the plain length: a coloured line carries escape bytes that are not columns,
+        # and measuring them pushes the right border out of place
+        pad = " " * max(0, width - len(_ANSI.sub("", line)))
         out.append(paint(g["v"], "dim") + " " + line + pad + " " + paint(g["v"], "dim"))
     out.append(paint(g["bl"] + g["h"] * (width + 2) + g["br"], "dim"))
     return out
@@ -137,8 +145,8 @@ def _box(lines: list[str], width: int, paint) -> list[str]:
 def _header(paint, width: int | None = None) -> list[str]:
     width = _content_width() if width is None else width
     left = f"mediarescue {__version__}"
-    title = paint(left, "bold") + " " * max(0, width - len(left))
-    return _box([title, TAGLINE], width, paint)
+    title = paint(left, "accent") + " " * max(0, width - len(left))
+    return _box([title, paint(TAGLINE, "cyan")], width, paint)
 
 
 def _choice_lines(paint, selected: int | None, width: int | None = None) -> list[str]:
@@ -251,17 +259,25 @@ def run_menu(reader: Reader = input, writer: Writer = print,
     arrows = keys is not None
     last = 0
     selected = 0
+    frame_lines = 0
+    redraw_next = False
 
     def draw() -> None:
-        writer("")
-        for line in _header(paint):
+        """Print the menu. In arrow mode a navigation key repaints in place -- cursor up over the
+        previous frame plus clear-to-EOL per line -- so the screen never grows a fresh copy of the
+        menu per keypress. Actions print below the frame and the return to the menu is a fresh
+        draw, because by then the frame has scrolled away."""
+        nonlocal frame_lines, redraw_next
+        lines = ["", *_header(paint), ""]
+        lines += _choice_lines(paint, selected if arrows else None)
+        lines += ["", _footer(paint, arrows), ""]
+        if redraw_next and frame_lines:
+            lines[0] = f"\033[{frame_lines}A" + lines[0]
+            lines = [line + "\033[K" for line in lines]
+        redraw_next = False
+        for line in lines:
             writer(line)
-        writer("")
-        for line in _choice_lines(paint, selected if arrows else None):
-            writer(line)
-        writer("")
-        writer(_footer(paint, arrows))
-        writer("")
+        frame_lines = len(lines)
 
     while True:
         draw()
@@ -272,29 +288,35 @@ def run_menu(reader: Reader = input, writer: Writer = print,
                 choice = "0"
             elif key == "up":
                 selected = (selected - 1) % len(CHOICES)
+                redraw_next = True
                 continue
             elif key == "down":
                 selected = (selected + 1) % len(CHOICES)
+                redraw_next = True
                 continue
             elif key == "home":
                 selected = 0
+                redraw_next = True
                 continue
             elif key == "end":
                 selected = len(CHOICES) - 1
+                redraw_next = True
                 continue
             elif key == "enter":
                 choice = CHOICES[selected][0]
             elif key.isdigit():
                 match = [i for i, (k, _) in enumerate(CHOICES) if k == key]
                 if not match:
+                    redraw_next = True
                     continue
                 selected = match[0]
                 choice = key
             else:
+                redraw_next = True
                 continue
         else:
             try:
-                choice = reader("  choice> ").strip()
+                choice = reader(paint("  choice> ", "cyan")).strip()
             except (EOFError, KeyboardInterrupt):
                 writer("")
                 return last

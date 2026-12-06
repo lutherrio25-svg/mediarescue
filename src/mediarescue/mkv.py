@@ -248,31 +248,31 @@ def _block_keyframe(buf, cluster: dict) -> bool | None:
 
 
 def check(path: Path) -> dict:
-    """Container verdict used by `scan`: is the header there, and is there anything to save?"""
-    verdict = {"matroska": False, "header": False, "tracks": False, "recoverable": False,
+    """Container diagnosis used by `scan`: is the header there, and is there anything to save?"""
+    diagnosis = {"matroska": False, "header": False, "tracks": False, "recoverable": False,
                "cut": None, "tracks_used": []}
     try:
         with path.open("rb") as handle:
             if not path.stat().st_size:
-                return verdict
+                return diagnosis
             with mmap.mmap(handle.fileno(), 0, access=mmap.ACCESS_READ) as buf:
-                verdict["matroska"] = bytes(buf[:4]) == MAGIC
-                header = _header(buf) if verdict["matroska"] else None
+                diagnosis["matroska"] = bytes(buf[:4]) == MAGIC
+                header = _header(buf) if diagnosis["matroska"] else None
                 if header is not None:
-                    verdict.update(header=True, tracks=True,
+                    diagnosis.update(header=True, tracks=True,
                                    tracks_used=sorted(header["track_numbers"]))
-                    return verdict
+                    return diagnosis
                 cut = _find_cluster(buf, 0)
                 if cut is not None:
-                    verdict.update(recoverable=True, cut=cut.offset, matroska=True)
-                return verdict
+                    diagnosis.update(recoverable=True, cut=cut.offset, matroska=True)
+                return diagnosis
     except (ValueError, OSError):
-        return verdict
+        return diagnosis
 
 
 def healthy(path: Path) -> bool:
-    verdict = check(path)
-    return bool(verdict["header"] and verdict["tracks"])
+    diagnosis = check(path)
+    return bool(diagnosis["header"] and diagnosis["tracks"])
 
 
 # --------------------------------------------------------------------------- candidates

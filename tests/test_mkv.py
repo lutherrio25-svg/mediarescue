@@ -64,8 +64,8 @@ def test_sizes_and_ids_round_trip():
 def test_a_plain_file_is_not_mistaken_for_matroska(tmp_path):
     junk = tmp_path / "a.mkv"
     junk.write_bytes(b"not a matroska file at all" * 40)
-    verdict = mkv.check(junk)
-    assert verdict["matroska"] is False and verdict["recoverable"] is False
+    diagnosis = mkv.check(junk)
+    assert diagnosis["matroska"] is False and diagnosis["recoverable"] is False
 
 
 # --- diagnosis --------------------------------------------------------------------------------

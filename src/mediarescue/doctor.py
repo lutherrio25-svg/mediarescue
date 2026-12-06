@@ -2,7 +2,7 @@
 
 Every failure this catches is one a user would otherwise meet halfway through a 300 MB repair,
 after waiting, with a half-written output file. Each failing check carries the fix, not just the
-verdict.
+diagnosis.
 """
 from __future__ import annotations
 

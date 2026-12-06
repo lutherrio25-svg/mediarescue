@@ -156,7 +156,7 @@ def test_the_highlighted_row_is_one_solid_bar():
     for index, line in enumerate(lines):
         if index != 2:
             assert "\033[7m" not in line         # only one row may be highlighted
-            assert "\033[33m" in line            # every other row still numbers itself
+            assert "\033[1;33m" in line          # every other row still numbers itself (accent)
 
 
 def test_the_highlight_lines_up_with_the_box_above_it():

@@ -23,7 +23,7 @@ MP4_SUFFIXES = {".mp4", ".m4v", ".mov", ".m4a", ".3gp"}
 
 def diagnose(path: str | Path, hash_file: bool = True, deep: bool = False,
              deep_seconds: float | None = None) -> Diagnosis:
-    """Structural verdict, optionally proven by decoding the file (deep=True)."""
+    """Structural diagnosis, optionally proven by decoding the file (deep=True)."""
     d = _structural(path, hash_file)
     if not deep or d.severity in (Severity.EMPTY, Severity.UNSUPPORTED):
         return d

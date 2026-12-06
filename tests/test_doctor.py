@@ -22,7 +22,7 @@ def test_missing_ffmpeg_fails_with_an_install_hint(monkeypatch, tmp_path):
     code, text = doctor_mod.doctor(tmp_path)
     assert code == 1
     assert "FAIL  ffmpeg" in text
-    assert "->" in text  # the hint, not just the verdict
+    assert "->" in text  # the hint, not just the diagnosis
     assert "not ready: 1 of" in text
 
 

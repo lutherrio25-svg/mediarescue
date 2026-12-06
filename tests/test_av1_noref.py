@@ -36,7 +36,7 @@ def test_av1_without_reference_is_explained_as_av1(tmp_path, capsys):
     shown = text.out + text.err
     assert "SPS/PPS" not in shown, "AV1 has no SPS/PPS; naming them points the user nowhere"
     assert "AV1" in shown and "--reference" in shown
-    assert "AV1 stream" in shown, "the AV1 verdict must survive the one-line --brief view"
+    assert "AV1 stream" in shown, "the AV1 diagnosis must survive the one-line --brief view"
 
 
 @needs_ffmpeg

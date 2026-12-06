@@ -19,6 +19,7 @@ _CODES = {
     "dim": "2",
     "bold": "1",
     "reverse": "7",
+    "accent": "1;33",   # brand amber: bold yellow, the one colour every surface carries
 }
 
 

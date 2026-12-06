@@ -145,7 +145,7 @@ def cmd_scan(args) -> int:
         first = Path(args.paths[0])
         where = first if first.is_dir() else first.parent
         if repairable:
-            # Keep the flag that produced this verdict: `fix` re-diagnoses each file, so without
+            # Keep the flag that produced this diagnosis: `fix` re-diagnoses each file, so without
             # --deep it would call a file "healthy" that the scan just proved damaged.
             keep = " --deep" if args.deep else ""
             print(f"next: mediarescue fix \"{where}\"{keep} --out-dir \"{where / 'recovered'}\"")
@@ -686,7 +686,7 @@ def _fix_single(src: Path, args) -> int:
     paint = ui.colour_for(ui.enabled(override=False if getattr(args, "no_color", False) else None))
     d = diagnose(src, hash_file=False, deep=args.deep)
     label = paint(d.severity.value, SEVERITY_COLOUR.get(d.severity, ""))
-    # Prose goes to stderr so `fix` can keep its promise that stdout is the verdict: with the
+    # Prose goes to stderr so `fix` can keep its promise that stdout is the diagnosis: with the
     # diagnosis line on stdout, `mediarescue fix clip.mp4 | jq` failed on line 1 of valid JSON.
     print(f"diagnosis: {label} — {'; '.join(d.notes)}", file=sys.stderr)
     if d.severity in (Severity.EMPTY, Severity.UNSUPPORTED, Severity.HEADERLESS):
@@ -696,7 +696,7 @@ def _fix_single(src: Path, args) -> int:
     if d.severity == Severity.HEALTHY and not getattr(args, "force", False):
         # Rewriting a healthy file produced a byte-for-byte equivalent copy and took minutes on a
         # large one; say so instead, and leave --force for the deliberate case. It still owes the
-        # caller a verdict in the shape the mode asked for -- an empty stdout is not an answer.
+        # caller a diagnosis in the shape the mode asked for -- an empty stdout is not an answer.
         reason = "nothing to repair: this file already reads cleanly (use --force to rewrite it)"
         if getattr(args, "brief", False):
             print("none: nothing to repair — this file already reads cleanly "

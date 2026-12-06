@@ -1,4 +1,4 @@
-"""Bug hunt: hammer the CLI with damaged files and report anything that is not a clean verdict.
+"""Bug hunt: hammer the CLI with damaged files and report anything that is not a clean diagnosis.
 
 Run it against an installed CLI or a source checkout:  python scripts/fuzz_check.py
 A crash (traceback, exit code outside 0..3) is a bug. So is a fix that exits 0 while the file it

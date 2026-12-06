@@ -1,7 +1,7 @@
 """Parsers must survive hostile bytes: they read numbers out of damaged files for a living.
 
 Every parser here is fed random payloads and deliberately broken box structures. None of them may
-raise, because the CLI would show a traceback instead of a verdict. `iter_obus` is the one
+raise, because the CLI would show a traceback instead of a diagnosis. `iter_obus` is the one
 documented exception: it validates and raises `ValueError`, and every caller catches it.
 """
 import contextlib
