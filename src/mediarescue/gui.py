@@ -1032,7 +1032,8 @@ class App:
                  bg=BG, fg=DIM, font=_f(9)).pack(anchor="w")
 
         tk.Label(shell, text="Repairs damaged video and audio files without touching the original. "
-                             "This window runs exactly the same engine as the command line.",
+                             "This window runs exactly the same engine as the mediarescue command "
+                             "line (the pip wheel), so the two cannot drift.",
                  bg=BG, fg=TEXT_SOFT, font=_f(9), justify="left",
                  wraplength=470).pack(anchor="w", pady=(14, 12))
 
