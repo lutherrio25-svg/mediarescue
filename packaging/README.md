@@ -4,7 +4,7 @@ Goal: one `mediarescue-<version>-setup.exe` that a non-technical person double-c
 pip, no terminal, no `PATH` editing — ffmpeg and ffprobe travel inside the program.
 
 ```
-entry.py            console launcher: absolute import, UTF-8 streams, exits with the CLI's verdict
+entry.py            console launcher: absolute import, UTF-8 streams, exits with the CLI's diagnosis
 entry_gui.py        windowed launcher: same, but imports mediarescue.gui and has no console at all
 mediarescue.spec    PyInstaller, one folder, two exes sharing _internal/ (ffmpeg travels inside)
 version_info.txt    Explorer "Details" tab; tests/test_packaging.py fails if it drifts from __version__
@@ -15,6 +15,8 @@ Two exes, one folder: `mediarescue.exe` keeps the console (scripts, `doctor`, CI
 `mediarescue-window.exe` is the same program with no console — the Start Menu entry points at it,
 because a program opened from Explorer must not flash a terminal at someone who has never used one.
 "Console or not" is a property of the exe, so the window costs a launcher, not a second ffmpeg.
+The installer ships the window build only (the console exe is excluded in the .iss): the console is
+a repo/CI tool and the pip wheel, not something to drop into a stranger's Start Menu.
 
 ## Locally
 
@@ -42,8 +44,8 @@ env PATH="/c/Windows/system32" ./dist/mediarescue/mediarescue.exe doctor
 # 5. installer (Inno Setup 6; admin, machine-wide into Program Files; on the owner's machine it
 #    lands in D:\Downloads automatically, CI overrides the output with /O)
 mkdir -p dist-exe && cp -a dist/mediarescue dist-exe/
-"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.1 packaging/mediarescue.iss
-# -> D:\Downloads\mediarescue-0.15.1-setup.exe
+"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.2 packaging/mediarescue.iss
+# -> D:\Downloads\mediarescue-0.15.2-setup.exe
 ```
 
 Without `MEDIARESCUE_BUNDLE_FFMPEG_DIR` the spec falls back to `ffmpeg`/`ffprobe` from `PATH`, and the
@@ -58,7 +60,7 @@ attaches the installer to the release.
 - **`__main__.py` cannot be the entry script.** It uses a relative import, which PyInstaller's
   top-level script context refuses (`attempted relative import with no known parent package`).
   `entry.py` exists for that, and it also has to `raise SystemExit(main())` — the exit code *is* the
-  verdict.
+  diagnosis.
 - **The frozen interpreter defaults to the ANSI code page.** `doctor` printed `mediarescue 0.12.0
   \x97 doctor` from the exe and UTF-8 from the wheel. `entry.py` reconfigures stdout/stderr to
   UTF-8 so both print the same bytes; `tests/test_packaging.py` guards it.

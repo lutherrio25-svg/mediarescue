@@ -2,12 +2,11 @@
 ;
 ; The end goal is one file a non-technical person can double-click: mediarescue-<version>-setup.exe.
 ; It installs to Program Files (one UAC prompt, machine-wide -- where a Windows program is expected
-; to live), puts ffmpeg beside the exe, and creates Start Menu shortcuts. The main shortcut opens
-; the *window* build -- a program called from Explorer must not flash a console at someone who has
-; never opened one -- while the command line build sits beside it for scripts and for anyone who
-; prefers it.
+; to live), puts ffmpeg beside the exe, and creates Start Menu shortcuts. Only the *window* build
+; ships: a program called from Explorer must not flash a console at someone who has never opened
+; one, and the console build belongs to scripts and CI, not to someone's Start Menu.
 ;
-; Build: ISCC.exe /DAppVersion=0.15.1 packaging\mediarescue.iss   (from a dist-exe\mediarescue folder)
+; Build: ISCC.exe /DAppVersion=0.15.2 packaging\mediarescue.iss   (from a dist-exe\mediarescue folder)
 
 #define AppName "mediarescue"
 #define AppPublisher "Star Corps bks"
@@ -48,7 +47,10 @@ UninstallDisplayIcon={app}\{#AppExe}
 ChangesEnvironment=no
 
 [Files]
-Source: "..\dist-exe\mediarescue\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
+; The installer ships the window build only: the console exe is a repo/CI tool (acceptance runs,
+; scripts), and a program that opens from the Start Menu has no business dropping a terminal app
+; on someone's machine. Excluded here, still built by the spec and still in the pip wheel.
+Source: "..\dist-exe\mediarescue\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion; Excludes: "mediarescue.exe"
 ; The licences are also copied somewhere a person can actually find them without opening
 ; _internal: the MIT text this project is under, and the LGPL text the bundled ffmpeg carries.
 Source: "..\LICENSE"; DestDir: "{app}\licenses"; Flags: ignoreversion
@@ -63,7 +65,6 @@ Type: filesandordirs; Name: "{app}\_internal"
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
-Name: "{group}\{#AppName} (command line)"; Filename: "{app}\{#CliExe}"
 Name: "{group}\Uninstall {#AppName}"; Filename: "{uninstallexe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 

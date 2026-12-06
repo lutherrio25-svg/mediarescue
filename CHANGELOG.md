@@ -1,7 +1,16 @@
 # Changelog
 
-## Unreleased
+## 0.15.2
 
+- **The window stops repeating itself, and the terminal menu wears the brand.** File, size and
+  container were printed twice (source card and the Summary tab) and the diagnosis line appeared
+  in two tabs; every fact now lives in exactly one place, and the menu bar stopped repeating the
+  on-screen buttons and tabs. The terminal menu picked up the brand colours (amber accents, teal
+  tagline), its box stays aligned with colours on, and arrow-key navigation repaints in place
+  instead of printing a fresh copy of the menu per keypress.
+- **The installer ships the window build only — no terminal app in the pack.** `mediarescue.exe`
+  (console) stays a repo/CI tool and lives in the pip wheel; the installer excludes it and drops
+  its Start Menu entry. Someone who double-clicks a setup gets one program: the window.
 - **`source` search runs without any API key: three structured backends joined the cascade.**
   Finding the original upload is the one repair step that needs the internet, and until now that
   meant Tavily (keyed), the tvly CLI (keyed) or scraped DuckDuckGo/Bing HTML that breaks whenever
