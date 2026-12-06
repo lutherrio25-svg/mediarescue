@@ -72,12 +72,29 @@ jobs:
           MP3VAL_SHA256: ad087fcecd98f6a61b0fc028320dc3059f26b18d931b37af9c9291ea75b62451
         run: |
           $zip = Join-Path $env:RUNNER_TEMP "mp3val.zip"
-          Invoke-WebRequest -Uri $env:MP3VAL_URL -OutFile $zip
-          $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
-          if ($got -ne $env:MP3VAL_SHA256) {
-            throw "mp3val zip digest mismatch: expected $env:MP3VAL_SHA256, got $got"
+          # SourceForge's redirector can answer an HTML interstitial instead of the zip, and a
+          # mirror can be briefly down: try the redirector, then direct mirrors, and accept only
+          # bytes that hash to the pinned digest. Fail closed -- an unverified zip never builds.
+          $rel = "mp3val/mp3val-bundle/MP3val%200.1.8%20with%20MP3val-frontend%200.1.1%20included/mp3val-0.1.8_with_frontend-0.1.1-bin-win32.zip"
+          $urls = @(
+            $env:MP3VAL_URL,
+            "https://master.dl.sourceforge.net/project/$rel?viasf=1",
+            "https://netix.dl.sourceforge.net/project/$rel",
+            "https://phoenixnap.dl.sourceforge.net/project/$rel"
+          )
+          $verified = $false
+          foreach ($u in $urls) {
+            & curl.exe -fsSL --retry 3 -o $zip $u 2>$null
+            if ($LASTEXITCODE -ne 0) { Write-Host "download failed: $u"; continue }
+            $got = (Get-FileHash -Algorithm SHA256 -Path $zip).Hash.ToLower()
+            if ($got -eq $env:MP3VAL_SHA256) {
+              Write-Host "mp3val zip digest verified: $got ($u)"
+              $verified = $true
+              break
+            }
+            Write-Host "digest mismatch from $u (got $got)"
           }
-          Write-Host "mp3val zip digest verified: $got"
+          if (-not $verified) { throw "no source produced the pinned mp3val zip (expected $env:MP3VAL_SHA256)" }
           $dir = Join-Path $env:RUNNER_TEMP "mp3val"
           Expand-Archive -Path $zip -DestinationPath $dir
           # only the validator travels: the GUI frontend is not part of this product
