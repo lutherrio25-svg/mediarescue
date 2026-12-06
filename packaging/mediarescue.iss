@@ -6,7 +6,7 @@
 ; ships: a program called from Explorer must not flash a console at someone who has never opened
 ; one, and the console build belongs to scripts and CI, not to someone's Start Menu.
 ;
-; Build: ISCC.exe /DAppVersion=0.15.2 packaging\mediarescue.iss   (from a dist-exe\mediarescue folder)
+; Build: ISCC.exe /DAppVersion=0.15.3 packaging\mediarescue.iss   (from a dist-exe\mediarescue folder)
 
 #define AppName "mediarescue"
 #define AppPublisher "Star Corps bks"

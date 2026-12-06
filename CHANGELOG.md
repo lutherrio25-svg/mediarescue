@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.15.3
 
 - **mp3val now ships inside the installer — MP3 repair works out of the box.** The frame-stream
   rebuild that rescues damaged/mixed MP3s used to need a separate tool download; the pinned
