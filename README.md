@@ -33,6 +33,14 @@ command to type. The installer goes to `C:\Program Files\mediarescue` (one admin
 never touches your `PATH`. The exe and the installer are built by CI for every release, so they
 cannot drift from the code.
 
+A `git clone` (or the Code → ZIP download) carries the **source**, not the program — binaries in
+git history would make every clone carry them forever. One command turns the checkout into the
+installed app, and it checks the installer's SHA-256 before running it:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File get.ps1
+```
+
 `winget install StarCorpsBks.MediaRescue` will do the same thing without the dig through the releases
 page, once the package is accepted into the community repository — the manifest is
 [in review as PR #486460](https://github.com/microsoft/winget-pkgs/pull/486460), all ten validation

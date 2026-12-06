@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- **`get.ps1`: from a git checkout to the installed program in one command.** git carries the
+  source by design (binaries in history make every clone carry them forever), so the checkout now
+  ships the bridge: it fetches the newest release's installer, verifies its SHA-256 against the
+  sidecar published beside it, and installs. Tested end to end — and the first run's failure was
+  itself the feature working: `SHA256SUMS.txt` covers the wheel and sdist only, so the installer
+  verifies against its own `.sha256` sidecar now.
 - **The File and Tools menus are gone — the operator looked at them and said "not needed".**
   They only repeated the buttons and the tabs, and the window's own close button quits; Help
   stays because updates and About have no other home. The copy-the-command-line item went with
