@@ -366,14 +366,17 @@ def test_jobs_repairs_several_files_at_once_and_keeps_the_table_order(tmp_path, 
     """The reason to ask for --jobs: wall time. The reason not to fear it: the lines still come
     out in folder order, because the pool hands results back in submission order."""
     names = ["a.mp4", "b.mp4", "c.mp4", "d.mp4"]
-    peak = _batch_fixture(tmp_path, monkeypatch, names)
+    peak = _batch_fixture(tmp_path, monkeypatch, names, delay=0.4)
 
     started = time.monotonic()
     assert main(["fix", str(tmp_path), "--jobs", "4", "--no-color"]) == 0
     elapsed = time.monotonic() - started
 
     assert max(peak) >= 2, f"nothing ran at the same time: {peak}"
-    assert elapsed < 0.55, f"4 x 0.15s took {elapsed:.2f}s, so it did not overlap"
+    # Serial would be 4 x 0.4 s = 1.6 s. The bound is deliberately loose: a loaded CI runner
+    # creates its pool threads slowly, and a tight wall-clock bound turns a correct pool into a
+    # flaky failure — the overlap is already proven by `peak` above.
+    assert elapsed < 1.2, f"4 x 0.4s took {elapsed:.2f}s, so it did not overlap"
     out = capsys.readouterr().out
     assert [name for name in names if name in out] == names
     assert out.index("a.mp4") < out.index("b.mp4") < out.index("c.mp4") < out.index("d.mp4")
