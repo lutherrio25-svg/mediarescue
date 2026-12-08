@@ -562,13 +562,14 @@ This is a repair tool, not a magic wand:
 | Severity | Meaning | Strategy | Needs reference |
 |---|---|---|---|
 | `healthy` | boxes parse, index reachable | `remux` (optional cleanup) | no |
-| `corrupt-payload` | index is perfect but the first video sample does not parse (head overwritten) | `salvage` | no |
+| `corrupt-payload` | index is perfect but the first video sample does not parse (head overwritten) | `salvage`; MP3/MP2: `mp3val` rebuild when it is present | no |
 | `missing-trailer` | `mdat` runs past EOF, hiding a valid `moov`; truncated PNG/JPEG | `salvage` (trim, then cut a junk head) | no |
 | `fragmented` | starts at `moof`/`mdat`, init segment lost | `flatten` (or `carve` without a reference) | yes |
-| `missing-atoms` | `ftyp`+`mdat` present, `moov` gone | `graft` (or `carve` without a reference) | yes |
+| `missing-atoms` | `ftyp`+`mdat` present, `moov` gone | `graft` (or `carve` without a reference); MP3/MP2: `mp3val` | yes |
 | `corrupt-index` | AVI: `idx1` missing, or its entries point past the chunk they name | `remux` with `+ignidx` | no |
 | `mkv-headless` | Matroska/WebM: EBML header cut, `Info`+`Tracks` gone, clusters intact | `salvage-mkv` (transplant the head) | yes |
-| `headerless` | no parsable box or cluster at offset 0 | not repairable locally | — |
+| `headerless` | no parsable box or cluster at offset 0 | not repairable | — |
+| `unsupported` | a container this tool does not parse | not repairable | — |
 | `empty` | 0 bytes | not repairable | — |
 
 ### Strategies

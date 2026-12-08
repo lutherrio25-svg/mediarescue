@@ -55,13 +55,14 @@ DAMAGE_HELP = """\
 Damage classes, and the repair each one triggers
 
   healthy           index reachable, boxes ok     remux, optional
-  corrupt-payload   index fine, pictures junk     salvage from keyframe
+  corrupt-payload   index fine, pictures junk     salvage; mp3val for MP3
   corrupt-index     AVI idx1 wrong or missing     remux with +ignidx
   missing-trailer   mdat past EOF, moov inside    salvage, then trim
   fragmented        starts at moof, init lost     flatten or carve
-  missing-atoms     ftyp+mdat there, moov gone    graft or carve
+  missing-atoms     ftyp+mdat there, moov gone    graft/carve; mp3val for MP3
   mkv-headless      EBML header cut, clusters ok  transplant Info+Tracks
   headerless        nothing parses at offset 0    not repairable
+  unsupported       not a container we parse      not repairable
   empty             0 bytes                       nothing to rebuild
 
 Fragmented AV1 files whose audio configuration died with the index need
