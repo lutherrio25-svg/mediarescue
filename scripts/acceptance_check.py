@@ -4,7 +4,7 @@ The unit tests exercise functions; this exercises the shipped command: argument 
 codes, colour behaviour, batch mode, and whether repaired files actually decode. It catches
 packaging mistakes that a green `pytest` cannot see.
 
-    python scripts/acceptance_check.py                 # uses `mediarescue` from PATH
+    python scripts/acceptance_check.py                 # `mediarescue` from PATH, else the repo venv
     python scripts/acceptance_check.py --cli path/to/mediarescue.exe
     python scripts/acceptance_check.py --keep          # keep the fixtures for inspection
 """
@@ -122,9 +122,22 @@ def build_fixtures(work: Path) -> Path:
     return good
 
 
+def default_cli() -> str:
+    """`mediarescue` from PATH (CI installs the wheel), else the repo venv's entry point."""
+    found = shutil.which("mediarescue")
+    if found:
+        return found
+    root = Path(__file__).resolve().parent.parent
+    for cand in (root / ".venv" / "Scripts" / "mediarescue.exe",
+                 root / ".venv" / "bin" / "mediarescue"):
+        if cand.exists():
+            return str(cand)
+    return "mediarescue"
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--cli", default=shutil.which("mediarescue") or "mediarescue")
+    ap.add_argument("--cli", default=default_cli())
     ap.add_argument("--keep", action="store_true", help="keep fixtures and outputs")
     ap.add_argument("--recovered", help="also verify every *.mp4 in this folder decodes")
     args = ap.parse_args()
