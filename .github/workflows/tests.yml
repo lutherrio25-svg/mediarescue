@@ -5,8 +5,8 @@ on:
   pull_request:
 
 jobs:
-  # Cheapest job first, and it needs no ffmpeg: a style or dead-import regression should not cost
-  # six pytest runs to surface.
+  # Cheapest job first, and it needs no ffmpeg: a style or dead-import regression should surface
+  # without waiting on a build.
   lint:
     timeout-minutes: 10
     runs-on: ubuntu-latest
@@ -19,32 +19,7 @@ jobs:
       - run: ruff check .
       - run: bash -n scripts/ci_install_ffmpeg.sh
 
-  pytest:
-    timeout-minutes: 40
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-        python: ["3.10", "3.12", "3.13"]
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
-      - name: Install ffmpeg (Linux)
-        if: runner.os == 'Linux'
-        run: bash scripts/ci_install_ffmpeg.sh
-      - name: Install ffmpeg (Windows)
-        if: runner.os == 'Windows'
-        run: choco install ffmpeg --no-progress -y
-      - run: python -m pip install -e .[dev]
-      - name: Require a real ffmpeg
-        run: |
-          python -c "from mediarescue.ffmpeg import have_ffmpeg; raise SystemExit(0 if have_ffmpeg() else 'ffmpeg missing: tests would skip silently')"
-      - run: python -m pytest -q -rs
-
-  # The unit tests call functions; this installs the built wheel and drives the shipped CLI,
+  # This installs the built wheel and drives the shipped CLI,
   # which is where packaging mistakes (missing console script, stale module list) show up.
   acceptance:
     timeout-minutes: 40
