@@ -2,6 +2,11 @@
 
 ## 0.16.2
 
+- **The close button closes the work too.** Windows does not take a child down with its parent
+  — closing the window mid-repair used to leave ffmpeg chewing files nobody can see. Every
+  tool the app starts is tracked now and ended when the window closes (the Stop button stays
+  gentle and finishes the current file; only closing is decisive). Verified live: a running
+  repair's ffmpeg is dead within the click.
 - **Not one terminal window, ever.** The self-update hand-off used `cmd /c start`, and the
   `start` builtin materialises a console window even under `CREATE_NO_WINDOW` — caught by a
   window-handle probe on the operator's machine, where UAC is silent and a flashing terminal

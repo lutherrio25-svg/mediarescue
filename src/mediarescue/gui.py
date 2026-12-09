@@ -791,7 +791,7 @@ class UpdateDialog:
         with contextlib.suppress(Exception):
             self.win.destroy()
         with contextlib.suppress(Exception):
-            self.app.root.destroy()
+            self.app._on_close()          # stop any repair and end its child tools too
 
 
 def _window_icon() -> Path | None:
@@ -845,6 +845,7 @@ class App:
         self.busy = False
         self.stop = threading.Event()
         self._facts_token = 0
+        self.root.protocol("WM_DELETE_WINDOW", self._on_close)
         self._startup_steps()
         # DWM refuses to colour a caption that does not exist yet, so ask again once it is mapped.
         self.root.after(120, self._dark_title_bar)
@@ -1614,11 +1615,25 @@ class App:
         except Exception:
             self._say_threadsafe(traceback.format_exc())
         finally:
-            self.root.after(0, lambda: self._done(summary))
+            with contextlib.suppress(Exception):   # the window may be closed mid-repair
+                self.root.after(0, lambda: self._done(summary))
 
     def _stop(self) -> None:
         self.stop.set()
         self.status.set("Stopping after the file being repaired…")
+
+    def _on_close(self) -> None:
+        """The close button closes everything: stop the repair and end its child tools.
+
+        Windows leaves a child alive when its parent exits — an ffmpeg mid-repair would keep
+        chewing files nobody can see — so the tools are tracked and killed here. The Stop
+        button stays gentle (finish the current file); only closing the window is decisive.
+        """
+        from .subproc import kill_children
+
+        self.stop.set()
+        kill_children()
+        self.root.destroy()
 
     def _progress_threadsafe(self, done: int, total: int) -> None:
         self.root.after(0, lambda: self._progress(done, total))
