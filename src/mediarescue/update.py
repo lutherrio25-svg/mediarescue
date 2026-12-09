@@ -174,10 +174,16 @@ def start_installer(setup: Path, app_exe: Path) -> None:
     """
     if os.name != "nt":
         raise OSError("self-update is a Windows installer hand-off; update this build manually")
-    flags = (getattr(subprocess, "DETACHED_PROCESS", 0)
-             | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0))
-    script = (f'start "" /wait "{setup}" /VERYSILENT /SUPPRESSMSGBOXES /NORESTART '
-              f'& start "" "{app_exe}"')
-    subprocess.Popen(["cmd.exe", "/c", script], creationflags=flags, close_fds=True,
-                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                     stderr=subprocess.DEVNULL)
+    # One invisible wrapper owns the sequence: wait for the installer, then reopen the app --
+    # unconditionally, so a cancelled update leaves the old version and the app returns.
+    # PowerShell, not `cmd /c start`: the `start` builtin materialises a console window even
+    # under CREATE_NO_WINDOW (this desktop proved it), while a plain hidden powershell cannot.
+    # Start-Process goes through ShellExecute, so elevation still works wherever UAC prompts.
+    from .subproc import NO_WINDOW
+
+    script = (f"Start-Process -Wait -FilePath '{setup}' "
+              f"-ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'; "
+              f"Start-Process -FilePath '{app_exe}'")
+    subprocess.Popen(["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
+                     close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                     stderr=subprocess.DEVNULL, **NO_WINDOW)

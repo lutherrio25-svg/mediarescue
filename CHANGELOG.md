@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.2
+
+- **Not one terminal window, ever.** The self-update hand-off used `cmd /c start`, and the
+  `start` builtin materialises a console window even under `CREATE_NO_WINDOW` — caught by a
+  window-handle probe on the operator's machine, where UAC is silent and a flashing terminal
+  is the one visible flaw. The hand-off is a hidden PowerShell (`Start-Process -Wait`) now:
+  same wait-then-reopen sequence, ShellExecute elevation where UAC really prompts, and zero
+  windows. Every remaining spawn in the app was audited the same way.
+
 ## 0.16.1
 
 - **The splash bar reports the real startup work instead of a timer.** The operator asked the

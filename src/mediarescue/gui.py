@@ -1667,8 +1667,10 @@ class App:
         try:
             os.startfile(str(folder))
         except (AttributeError, OSError):
+            from .subproc import NO_WINDOW
+
             opener = "explorer" if os.name == "nt" else "xdg-open"
-            subprocess.Popen([opener, str(folder)])
+            subprocess.Popen([opener, str(folder)], **NO_WINDOW)
 
     # ---------------------------------------------------------------- logging
     def _say_threadsafe(self, message: str) -> None:
