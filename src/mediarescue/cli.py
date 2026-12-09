@@ -165,6 +165,25 @@ def cmd_doctor(args) -> int:
     return code
 
 
+def cmd_check_update(args) -> int:
+    """Say whether a newer release exists: 0 up to date, 1 update waiting, 3 no answer."""
+    from . import update
+
+    result = update.check_latest()
+    paint = ui.colour_for(ui.enabled(override=False if getattr(args, "no_color", False) else None))
+    if args.json:
+        print(ui.printable(json.dumps(result, indent=2)))
+    elif result["status"] == "update":
+        print(paint(f"v{result['latest']} is out ({result['published']}) — "
+                    f"this is v{result['current']}", "yellow"))
+        print(f"get it: {update.LATEST_URL}")
+    elif result["status"] == "current":
+        print(paint(f"this is the latest release (v{result['current']})", "green"))
+    else:
+        print(paint(result["message"], "red"))
+    return {"update": 1, "current": 0, "error": 3}[result["status"]]
+
+
 def cmd_verify(args) -> int:
     """Decode files in full and say whether every frame came out.
 
@@ -1005,6 +1024,11 @@ def build_parser() -> argparse.ArgumentParser:
     v.add_argument("-j", "--jobs", type=_positive_int, default=1,
                    help="decode this many files at once (default 1)")
     v.set_defaults(func=cmd_verify)
+
+    cu = sub.add_parser("check-update", help="see whether a newer release of mediarescue exists")
+    cu.add_argument("--json", action="store_true", help="machine-readable result")
+    cu.add_argument("--no-color", action="store_true", help="never emit ANSI colour")
+    cu.set_defaults(func=cmd_check_update)
 
     m = sub.add_parser("menu", help="interactive all-in-one menu (also opens when run with no arguments)")
     m.set_defaults(func=cmd_menu)

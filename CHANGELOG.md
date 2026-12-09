@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.16.0
+
+- **The app opens with a splash: banner, version, and a loading bar while the window builds.**
+  Logo centred over the name, `Version : 0.16.0` bottom left, `Loading ...` bottom right and a
+  thin amber bar crawling along the bottom edge — the layout the operator handed over as a
+  reference recording. The root window stays withdrawn until the splash's minimum show time has
+  passed, so startup never flashes a blank frame.
+- **A new release on GitHub is announced by the window itself.** When the app opens it compares
+  its build against the newest GitHub release in the background; if there is a newer one, a
+  dialog slides in with the release date and the changelog ("What's new?", straight from the
+  the release notes) and the three answers that belong there: *Skip This Version* (remembered per
+  machine, never re-offered), *Remind Me Later*, and *Install Update* — which really installs:
+  the release's own installer is downloaded, checked against its published SHA-256, run silently
+  (one UAC prompt for Program Files) and the app reopens on the new version — no manual
+  reinstall. The dialog appears only when a newer release really exists; offline or GitHub
+  down it stays silent, as a courtesy check should be.
+- **`mediarescue check-update` says it in the terminal too.** One command, no flags needed:
+  exit 0 when this is the newest release, 1 when an update is waiting, 3 when GitHub could not
+  be reached; `--json` for scripts.
+
 ## 0.15.3
 
 - **mp3val now ships inside the installer — MP3 repair works out of the box.** The frame-stream

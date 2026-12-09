@@ -352,6 +352,12 @@ Nothing printed means the frames really decode. Then open the file and look at i
 | MKV/WebM will not open at all, `scan` says `mkv-headless` | `mediarescue fix broken.mkv --reference intact.mkv -o fixed.mkv` |
 | Everything already looks fine | `mediarescue fix good.mp4 -o copy.mp4` rewrites the container cleanly |
 | Damaged file, and you have no intact copy anywhere | `mediarescue source bad.mp4` searches the web for the original and repairs with it |
+| Wondering whether a newer release exists | `mediarescue check-update` (exit 1 = update waiting, 3 = GitHub unreachable) |
+
+The window keeps track of this by itself: it opens with a splash while it builds, and only when
+the GitHub repo really has a newer release does it say so in a dialog with the changelog —
+*Skip This Version*, *Remind Me Later* or *Install Update*, which downloads, verifies and
+installs the update and reopens the app on the new version (no manual reinstall).
 
 ## The one thing that trips everyone up: `--reference`
 

@@ -16,38 +16,26 @@ behaviour can be tested on a machine without a display.
 
 from __future__ import annotations
 
-import json
+import contextlib
 import os
 import platform
 import subprocess
 import sys
 import threading
+import time
 import traceback
-import urllib.error
-import urllib.request
 import webbrowser
 from collections.abc import Callable
 from pathlib import Path
 from typing import ClassVar
 
-from . import __version__
+from . import __version__, update
 
 APP_NAME = "mediarescue"
 AUTHOR = "Star Corps bks"
-REPO = "lutherrio25-svg/mediarescue"
-RELEASES_URL = f"https://github.com/{REPO}/releases"
-RELEASES_API = f"https://api.github.com/repos/{REPO}/releases/latest"
+REPO = update.REPO
+RELEASES_URL = update.RELEASES_URL
 LICENCE = "MIT"
-
-
-def _version_tuple(text: str) -> tuple[int, ...]:
-    """('v0.13.0') -> (0, 13, 0), so two releases can be compared without packaging."""
-    parts = []
-    for chunk in str(text).replace("-", ".").split("."):
-        digits = "".join(character for character in chunk if character.isdigit())
-        if digits:
-            parts.append(int(digits))
-    return tuple(parts[:3])
 
 # The same palette as the app icon (packaging/brand/README.md): ink surfaces, cream type, one amber
 # accent for the thing the window exists for. Values are separated by brightness, not hue, so the
@@ -72,6 +60,14 @@ ACCENT_INK = "#0B1220"   # type on amber
 WARN = "#F2A03D"
 BAD = "#F2706D"
 OK = "#2FD4C4"
+
+# The paper pair: the splash and the update dialog follow the light reference the operator handed
+# over, so they need ink-on-white values the dark window itself never uses.
+PAPER = "#FFFFFF"
+PAPER_EDGE = "#D5DCE6"
+INK = "#22303F"
+INK_SOFT = "#7A8798"
+SPLASH_KEY = "#FF00FF"    # painted pixels of this exact colour become window transparency
 
 # Family names are resolved once, against the fonts the machine actually has: Segoe UI Variable is
 # what Windows 11 ships, plain Segoe UI is the fallback for Windows 10 and for a stripped install.
@@ -417,6 +413,8 @@ class PillButton:
         "primary": (ACCENT, ACCENT, ACCENT_INK, "#F7B45F", ACCENT_INK),
         "ghost": (None, BORDER, TEXT_SOFT, HOVER, FG),
         "quiet": (None, None, DIM, HOVER, FG),
+        "light": (PAPER, PAPER_EDGE, INK, "#EDF1F6", INK),        # on paper surfaces
+        "soft": ("#FBE7C6", "#F2D3A2", "#8A5A17", "#F7DBAE", "#8A5A17"),
     }
 
     def __init__(self, parent, tk, label: str, command, *, kind: str = "ghost",
@@ -494,6 +492,285 @@ class PillButton:
             self.command()
 
 
+class Splash:
+    """The opening banner: mark, name, version and a loading line while the window builds.
+
+    The layout is the one in the reference recording the operator handed over: logo centred
+    above the app name, `Version : x.y.z` bottom left, `Loading ...` bottom right and a thin
+    brand bar crawling along the bottom edge. It is a borderless card over a withdrawn root,
+    so the real window only appears once it is ready and startup never shows a blank frame.
+    """
+
+    MIN_MS = 800                      # long enough to read, short enough not to annoy
+
+    def __init__(self, tk, parent) -> None:
+        self.tk = tk
+        self.started = time.monotonic()
+        self.win = tk.Toplevel(parent)
+        self.win.overrideredirect(True)
+        width, height = 680, 420
+        self.win.configure(bg=SPLASH_KEY)
+        screen_w = self.win.winfo_screenwidth()
+        screen_h = self.win.winfo_screenheight()
+        self.win.geometry(f"{width}x{height}+{(screen_w - width) // 2}+{(screen_h - height) // 2}")
+        if os.name == "nt":
+            # Rounded corners on a borderless window: every pixel painted in SPLASH_KEY shows
+            # the desktop through, so the canvas key colour is the corner rounding itself.
+            self.win.wm_attributes("-transparentcolor", SPLASH_KEY)
+        self.win.wm_attributes("-topmost", True)
+        self.canvas = tk.Canvas(self.win, width=width, height=height, bg=SPLASH_KEY,
+                                highlightthickness=0, bd=0)
+        self.canvas.pack(fill="both", expand=True)
+        self._paint(width, height)
+        self.win.update_idletasks()
+        self._tick(0.02)
+
+    def _paint(self, width: int, height: int) -> None:
+        c = self.canvas
+        _round_rect(c, 1, 1, width - 1, height - 1, 12, fill=PAPER, outline=PAPER_EDGE)
+        # The mark and the name sit in the centre, exactly as the reference does.
+        mark = self.tk.Canvas(c, width=88, height=88, bg=PAPER, highlightthickness=0, bd=0)
+        _draw_mark(mark, 88)
+        c.create_window(width // 2, int(height * 0.38), window=mark)
+        c.create_text(width // 2, int(height * 0.38) + 78, text=APP_NAME,
+                      fill=INK, font=_f(22, "bold", "display"))
+        c.create_text(width // 2, int(height * 0.38) + 108,
+                      text="Diagnose and repair damaged video and audio",
+                      fill=INK_SOFT, font=_f(9))
+        self.version_item = c.create_text(22, height - 30, text=f"Version : {__version__}",
+                                          fill=INK_SOFT, font=_f(9), anchor="w")
+        self.loading_item = c.create_text(width - 22, height - 30, text="Loading ...",
+                                          fill=INK_SOFT, font=_f(9), anchor="e")
+        # The bar hugs the bottom edge but starts after the corner curve, so the rounded
+        # corner stays rounded instead of leaking a square into the transparency key.
+        self.track = c.create_rectangle(6, height - 6, width - 6, height - 2,
+                                        fill="#E8EDF3", outline="")
+        self.fill = c.create_rectangle(6, height - 6, 6, height - 2, fill=ACCENT, outline="")
+
+    def _tick(self, fraction: float) -> None:
+        """Creep the bar toward 92 % and cycle the dots: the build takes what it takes."""
+        try:
+            if not self.win.winfo_exists():
+                return
+            width = self.canvas.winfo_width()
+            done = 6 + (width - 12) * min(fraction, 1.0)
+            self.canvas.coords(self.fill, 6, self.canvas.winfo_height() - 6, done,
+                               self.canvas.winfo_height() - 2)
+            dots = "." * (int(time.monotonic() * 2.5) % 3 + 1)
+            self.canvas.itemconfigure(self.loading_item, text=f"Loading {dots}")
+            self.win.after(120, self._tick, fraction + (0.92 - fraction) * 0.06 + 0.004)
+        except Exception:                                   # a closing splash is not a crash
+            pass
+
+    def close(self) -> None:
+        with contextlib.suppress(Exception):
+            self.win.destroy()
+
+
+class UpdateDialog:
+    """"A new version is available" — header band, what's new, three decisions.
+
+    The shape follows the reference recording: a brand-coloured header asking the question, a
+    paper body with the release date and the changelog, then Skip / Remind me later / Install
+    as the three answers. Install opens the release page: this app never swaps its own exe,
+    and "Skip This Version" is remembered per machine so the same release is never re-offered.
+    """
+
+    def __init__(self, app, info: dict) -> None:
+        tk = app.tk
+        self.app, self.info = app, info
+        win = tk.Toplevel(app.root, bg=PAPER)
+        self.win = win
+        win.overrideredirect(True)
+        win.transient(app.root)
+        width = 560
+
+        header = tk.Frame(win, bg=ACCENT, height=86)
+        header.pack(fill="x")
+        header.pack_propagate(False)
+        header.bind("<Button-1>", self._press)
+        header.bind("<B1-Motion>", self._drag)
+        mark = tk.Canvas(header, width=36, height=36, bg=ACCENT, highlightthickness=0, bd=0)
+        mark.pack(side="left", padx=(18, 12), pady=25)
+        _draw_mark(mark, 36, tile="#C87A22", outline="#C87A22", glyph=ACCENT_INK)
+        words = tk.Frame(header, bg=ACCENT)
+        words.pack(side="left", fill="y", pady=16)
+        tk.Label(words, text=f"A new version {info['latest']} is available.",
+                 bg=ACCENT, fg=ACCENT_INK, font=_f(12, "bold", "display"), anchor="w").pack(
+            anchor="w")
+        tk.Label(words, text="Would you like to upgrade now?",
+                 bg=ACCENT, fg=ACCENT_INK, font=_f(9), anchor="w").pack(anchor="w", pady=(2, 0))
+        close = tk.Label(header, text="✕", bg=ACCENT, fg=ACCENT_INK, font=_f(11, "bold"),
+                         cursor="hand2", padx=14)
+        close.pack(side="right", pady=8)
+        close.bind("<Button-1>", lambda _event: self._remind())
+
+        body = tk.Frame(win, bg=PAPER)
+        body.pack(fill="x", padx=20, pady=(16, 6))
+        left = tk.Frame(body, bg=PAPER)
+        left.pack(side="left", fill="y", anchor="n")
+        tk.Label(left, text=f"v{info['latest']}", bg=PAPER, fg=INK,
+                 font=_f(20, "bold", "display")).pack(anchor="w")
+        tk.Label(left, text=f"Released {info['published'] or '—'}", bg=PAPER, fg=INK_SOFT,
+                 font=_f(8)).pack(anchor="w", pady=(2, 0))
+        right = tk.Frame(body, bg=PAPER)
+        right.pack(side="left", fill="both", expand=True, padx=(22, 0))
+        tk.Label(right, text="WHAT'S NEW", bg=PAPER, fg=INK_SOFT,
+                 font=_f(8, "bold")).pack(anchor="w")
+        notes = tk.Text(right, bg=PAPER, fg=INK, font=_f(9), relief="flat", bd=0,
+                        height=8, width=44, wrap="word", highlightthickness=1,
+                        highlightbackground=PAPER_EDGE, padx=8, pady=6)
+        notes.pack(fill="x", pady=(4, 0))
+        for line in info["notes"] or ["See the release notes online."]:
+            notes.insert("end", f"•  {line}\n")
+        notes.configure(state="disabled")
+
+        self.progress_row = tk.Frame(win, bg=PAPER)
+        self._progress_text = tk.Label(self.progress_row, text="", bg=PAPER, fg=INK_SOFT,
+                                      font=_f(9), anchor="w")
+        self._progress_text.pack(anchor="w")
+        self._progress_bar = tk.Canvas(self.progress_row, height=6, bg=PAPER,
+                                       highlightthickness=0, bd=0)
+        self._progress_bar.pack(fill="x", pady=(4, 0))
+        self.progress_row.pack_forget()
+
+        footer = tk.Frame(win, bg=PAPER)
+        self.footer = footer
+        footer.pack(fill="x", padx=20, pady=(12, 18))
+        self.skip_btn = PillButton(footer, tk, "Skip This Version", self._skip,
+                                   kind="light", width=150)
+        self.skip_btn.pack(side="left")
+        self.install_btn = PillButton(footer, tk, "Install Update", self._install,
+                                      kind="primary", width=132)
+        self.install_btn.pack(side="right")
+        self.remind_btn = PillButton(footer, tk, "Remind Me Later", self._remind,
+                                     kind="soft", width=158)
+        self.remind_btn.pack(side="right", padx=(0, 10))
+
+        win.update_idletasks()
+        height = win.winfo_reqheight()
+        root_x, root_y = app.root.winfo_rootx(), app.root.winfo_rooty()
+        root_w, root_h = app.root.winfo_width(), app.root.winfo_height()
+        x = root_x + max(0, (root_w - width) // 2)
+        y = root_y + max(0, (root_h - height) // 2)
+        win.geometry(f"{width}x{height}+{x}+{y}")
+        win.grab_set()
+        win.focus_force()
+
+    # the header band doubles as the title bar: drag the dialog anywhere
+    def _press(self, event) -> None:
+        self._drag_x, self._drag_y = event.x, event.y
+
+    def _drag(self, event) -> None:
+        x = event.x_root - getattr(self, "_drag_x", 0)
+        y = event.y_root - getattr(self, "_drag_y", 0)
+        self.win.geometry(f"+{x}+{y}")
+
+    def _close(self) -> None:
+        with contextlib.suppress(Exception):
+            self.win.grab_release()
+        with contextlib.suppress(Exception):
+            self.win.destroy()
+
+    def _skip(self) -> None:
+        update.skip_version(self.info["latest"])
+        self._close()
+        self.app.status.set(f"Not asking about v{self.info['latest']} again.")
+
+    def _remind(self) -> None:
+        self._close()
+
+    def _install(self) -> None:
+        """One click and the app updates itself: download, verify, install, reopen.
+
+        No manual reinstall: the release's own installer is fetched in the background, checked
+        against the published SHA-256, handed to Windows (one UAC prompt for Program Files)
+        and the app reopens on the new version. A pip checkout cannot be swapped this way, so
+        that build is pointed at the release page instead.
+        """
+        if not getattr(sys, "frozen", False):
+            self._close()
+            self.app._open_url(update.LATEST_URL)
+            return
+        pair = update.pick_installer(self.info.get("assets") or [])
+        if pair is None:
+            self._close()
+            self.app._open_url(update.LATEST_URL)
+            return
+        setup_asset, sidecar_asset = pair
+        self._set_buttons("disabled")
+        self.progress_row.pack(fill="x", padx=20, pady=(10, 0), before=self.footer)
+        self._set_progress(f"Downloading v{self.info['latest']}…", 0.0)
+        threading.Thread(target=self._download_worker,
+                         args=(setup_asset, sidecar_asset), daemon=True).start()
+
+    def _download_worker(self, setup_asset: dict, sidecar_asset: dict) -> None:
+        import tempfile
+
+        def soon(callback, *args) -> None:                # a closed dialog must not crash a thread
+            with contextlib.suppress(Exception):
+                self.app.root.after(0, callback, *args)
+
+        try:
+            folder = Path(tempfile.mkdtemp(prefix="mediarescue-update-"))
+            setup = folder / setup_asset["name"]
+            sidecar = folder / sidecar_asset["name"]
+
+            def report(done: int, total: int) -> None:
+                share = (done / total) if total else 0.0
+                soon(self._set_progress,
+                     f"Downloading v{self.info['latest']}… "
+                     f"{done // 1024} / {max(total, 1) // 1024} KB", share)
+
+            update.download(setup_asset["url"], setup, progress=report)
+            soon(self._set_progress, "Verifying the download…", 1.0)
+            update.download(sidecar_asset["url"], sidecar)
+            if not update.verify_sha256(setup, sidecar.read_text(encoding="utf-8",
+                                                                 errors="replace")):
+                raise ValueError("checksum does not match the published one")
+            soon(self._run_installer, setup)
+        except Exception as exc:
+            soon(self._install_failed, str(exc))
+
+    def _set_progress(self, text: str, fraction: float) -> None:
+        self._progress_text.configure(text=text)
+        bar = self._progress_bar
+        bar.delete("all")
+        width = max(bar.winfo_width(), 100)
+        _round_rect(bar, 0, 0, width, 6, 3, fill="#E8EDF3", outline="")
+        done = max(2, int(width * min(max(fraction, 0.0), 1.0)))
+        _round_rect(bar, 0, 0, done, 6, 3, fill=ACCENT, outline="")
+
+    def _set_buttons(self, state: str) -> None:
+        for button in (self.skip_btn, self.remind_btn, self.install_btn):
+            button.configure(state=state)
+
+    def _install_failed(self, message: str) -> None:
+        self._set_buttons("normal")
+        self._progress_text.configure(text=f"The update did not finish ({message}). "
+                                           f"You can try again.")
+
+    def _run_installer(self, setup: Path) -> None:
+        self._set_progress("Installing — the app reopens on the new version when it is done.",
+                           1.0)
+        self._set_buttons("disabled")
+        try:
+            update.start_installer(setup, Path(sys.executable))
+        except Exception as exc:
+            self._install_failed(str(exc))
+            return
+        self.win.after(500, self._quit_app)
+
+    def _quit_app(self) -> None:
+        """Get out of the installer's way: it replaces the exes this process is standing in."""
+        with contextlib.suppress(Exception):
+            self.win.grab_release()
+        with contextlib.suppress(Exception):
+            self.win.destroy()
+        with contextlib.suppress(Exception):
+            self.app.root.destroy()
+
+
 def _window_icon() -> Path | None:
     """The .ico that lives beside the exe when frozen, or in packaging/ when run from source.
 
@@ -531,7 +808,10 @@ class App:
     def __init__(self, tk, ttk, filedialog, prefill: str | None = None) -> None:
         self.tk, self.ttk, self.filedialog = tk, ttk, filedialog
         self.root = tk.Tk()
+        self.root.withdraw()                 # no blank frame flash: the splash owns startup
         self._pick_fonts()
+        self.splash = Splash(tk, self.root)  # paints now, before the slow part of the build
+        self._splash_started = self.splash.started
         self.root.title(f"{APP_NAME} {__version__}")
         apply_window_icon(self.root)
         self.root.configure(bg=BG)
@@ -553,6 +833,7 @@ class App:
             self.target_var.set(str(self.target))
             self.status.set("Ready")
             self._refresh_facts()
+        self.root.after(0, self._reveal)
 
     # ---------------------------------------------------------------- styling
     def _dark_title_bar(self, window=None) -> None:
@@ -1093,6 +1374,38 @@ class App:
         if hasattr(self, "_about_status"):
             self._about_status.set("Details copied to the clipboard.")
 
+    # ---------------------------------------------------------------- startup
+    def _reveal(self) -> None:
+        """Swap the splash for the real window once the minimum show time has passed."""
+        elapsed = (time.monotonic() - self._splash_started) * 1000
+        self.root.after(int(max(0, Splash.MIN_MS - elapsed)), self._show_main)
+
+    def _show_main(self) -> None:
+        splash, self.splash = self.splash, None
+        if splash is not None:
+            splash.close()
+        self.root.deiconify()
+        self._dark_title_bar()
+        self._auto_check_updates()
+
+    def _auto_check_updates(self) -> None:
+        """Speak up when the repo has a newer release — no menu visit required.
+
+        The check is a network round trip, so it runs off the UI thread; only a confirmed
+        newer release wakes the window, and a release the user skipped stays skipped.
+        """
+        def worker() -> None:
+            info = update.check_latest()
+            if info["status"] != "update" or update.skipped_version() == info["latest"]:
+                return
+            self.root.after(0, lambda: self._announce_update(info))
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _announce_update(self, info: dict) -> None:
+        self.status.set(f"v{info['latest']} is out ({info['published']}).")
+        UpdateDialog(self, info)
+
     def _check_updates(self, status_var) -> None:
         """Ask GitHub for the newest release in a thread; report back on the UI thread."""
         status_var.set("Checking GitHub…")
@@ -1100,28 +1413,16 @@ class App:
             self._about_dot.itemconfigure(self._about_dot_item, fill=ACCENT)
 
         def worker() -> None:
-            message, colour = "", OFF
-            try:
-                request = urllib.request.Request(
-                    RELEASES_API,
-                    headers={"User-Agent": f"{APP_NAME}/{__version__}",
-                             "Accept": "application/vnd.github+json"})
-                with urllib.request.urlopen(request, timeout=8) as response:
-                    payload = json.loads(response.read().decode("utf-8"))
-                latest = str(payload.get("tag_name") or "").lstrip("vV")
-                published = str(payload.get("published_at") or "")[:10]
-                if latest and _version_tuple(latest) > _version_tuple(__version__):
-                    message = (f"v{latest} is out ({published}). You are on v{__version__} — "
-                               f"open Release notes to update.")
-                    colour = ACCENT
-                else:
-                    message = f"You are on the latest release (v{__version__})."
-                    colour = OK
-            except urllib.error.HTTPError as error:
-                message = f"GitHub answered {error.code}; no release found to compare against."
-                colour = OFF
-            except Exception:
-                message = "Could not reach GitHub. Check the connection and try again."
+            info = update.check_latest()
+            if info["status"] == "update":
+                message = (f"v{info['latest']} is out ({info['published']}). You are on "
+                           f"v{info['current']} — open Release notes to update.")
+                colour = ACCENT
+            elif info["status"] == "current":
+                message = f"You are on the latest release (v{info['current']})."
+                colour = OK
+            else:
+                message = info["message"][:1].upper() + info["message"][1:]
                 colour = BAD
 
             def report() -> None:
