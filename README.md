@@ -60,6 +60,20 @@ written to, a repair that fails its own decode check is deleted instead of left 
 repaired, and a healthy file is skipped rather than rewritten. Dropping a file onto the shortcut
 opens the window with that file already filled in.
 
+It opens on a splash while it starts — the mark and the name up front, the version bottom-left,
+`Loading ...` bottom-right, and a thin bar along the bottom edge that reports the real startup
+work (theme, window, repair tools, update check) as each step finishes.
+
+![the mediarescue splash: the mark and the wordmark centred on a paper card, Version : 0.16.1 bottom left, Loading ... bottom right, and a thin amber bar along the bottom edge](docs/splash.png?v=0.16.1)
+
+And when the GitHub repo has a newer release, the window says so — once, not on every start. The
+dialog carries the release date and the changelog exactly as it was published, with the three
+answers that belong there: *Skip This Version* (remembered, never re-offered), *Remind Me Later*,
+and *Install Update*, which downloads the installer, checks it against the published SHA-256,
+installs it silently and reopens the app on the new version — no manual reinstall.
+
+![the mediarescue update dialog: an amber header asking whether to upgrade, the new version and release date on the left, a What's new list on the right, and buttons Skip This Version, Remind Me Later and Install Update](docs/update.png?v=0.16.1)
+
 The installer carries a **shared LGPL build of ffmpeg** from
 [BtbN's FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) — one `ffmpeg.exe`, one
 `ffprobe.exe` and the shared libraries beside them — so nothing else has to be installed. That build
