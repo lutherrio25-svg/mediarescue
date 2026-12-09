@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.1
+
+- **The splash bar reports the real startup work instead of a timer.** The operator asked the
+  honest question — was the loading bar preparing anything or just decoration — and the honest
+  answer was "mostly decoration", so the startup is now a step list the bar follows: `theme`,
+  `window`, `repair tools`, `update check`, each run for real under the splash (including a
+  missing-ffmpeg probe that now speaks up at startup instead of at the first Repair click, and
+  the update check, whose network call overlaps startup). The loading line names the step it
+  is on; only the dots animate on their own.
+
 ## 0.16.0
 
 - **The app opens with a splash: banner, version, and a loading bar while the window builds.**

@@ -497,8 +497,10 @@ class Splash:
 
     The layout is the one in the reference recording the operator handed over: logo centred
     above the app name, `Version : x.y.z` bottom left, `Loading ...` bottom right and a thin
-    brand bar crawling along the bottom edge. It is a borderless card over a withdrawn root,
-    so the real window only appears once it is ready and startup never shows a blank frame.
+    brand bar along the bottom edge. The bar is not theatre: the app reports each real startup
+    step (theme, window, repair tools, update check) as it completes, and only the dots animate
+    on their own. It is a borderless card over a withdrawn root, so the real window only
+    appears once it is ready and startup never shows a blank frame.
     """
 
     MIN_MS = 800                      # long enough to read, short enough not to annoy
@@ -509,6 +511,8 @@ class Splash:
         self.win = tk.Toplevel(parent)
         self.win.overrideredirect(True)
         width, height = 680, 420
+        self._w, self._h = width, height
+        self._label = "starting"
         self.win.configure(bg=SPLASH_KEY)
         screen_w = self.win.winfo_screenwidth()
         screen_h = self.win.winfo_screenheight()
@@ -523,7 +527,41 @@ class Splash:
         self.canvas.pack(fill="both", expand=True)
         self._paint(width, height)
         self.win.update_idletasks()
-        self._tick(0.02)
+        self._tick()
+
+    def set_step(self, index: int, total: int, label: str) -> None:
+        """Called between real startup steps: the bar and the label follow the actual work."""
+        self._label = label
+        self._draw_bar(index / max(total, 1))
+        self._say_loading()
+        self.win.update_idletasks()          # repaint now, because the next step blocks
+
+    def finish(self) -> None:
+        """Every step is done: the bar goes full and only the minimum show time is left."""
+        self._label = ""
+        self._draw_bar(1.0)
+        self._say_loading()
+        self.win.update_idletasks()
+
+    def _draw_bar(self, fraction: float) -> None:
+        done = 6 + (self._w - 12) * min(max(fraction, 0.0), 1.0)
+        self.canvas.coords(self.fill, 6, self._h - 6, done, self._h - 2)
+
+    def _say_loading(self) -> None:
+        dots = "." * (int(time.monotonic() * 2.5) % 3 + 1)
+        label = f" — {self._label}" if self._label else ""
+        with contextlib.suppress(Exception):
+            self.canvas.itemconfigure(self.loading_item, text=f"Loading{label} {dots}")
+
+    def _tick(self) -> None:
+        """Only the dots animate on their own; the bar moves when real work reports progress."""
+        try:
+            if not self.win.winfo_exists():
+                return
+            self._say_loading()
+            self.win.after(400, self._tick)
+        except Exception:                                   # a closing splash is not a crash
+            pass
 
     def _paint(self, width: int, height: int) -> None:
         c = self.canvas
@@ -546,21 +584,6 @@ class Splash:
         self.track = c.create_rectangle(6, height - 6, width - 6, height - 2,
                                         fill="#E8EDF3", outline="")
         self.fill = c.create_rectangle(6, height - 6, 6, height - 2, fill=ACCENT, outline="")
-
-    def _tick(self, fraction: float) -> None:
-        """Creep the bar toward 92 % and cycle the dots: the build takes what it takes."""
-        try:
-            if not self.win.winfo_exists():
-                return
-            width = self.canvas.winfo_width()
-            done = 6 + (width - 12) * min(fraction, 1.0)
-            self.canvas.coords(self.fill, 6, self.canvas.winfo_height() - 6, done,
-                               self.canvas.winfo_height() - 2)
-            dots = "." * (int(time.monotonic() * 2.5) % 3 + 1)
-            self.canvas.itemconfigure(self.loading_item, text=f"Loading {dots}")
-            self.win.after(120, self._tick, fraction + (0.92 - fraction) * 0.06 + 0.004)
-        except Exception:                                   # a closing splash is not a crash
-            pass
 
     def close(self) -> None:
         with contextlib.suppress(Exception):
@@ -822,8 +845,7 @@ class App:
         self.busy = False
         self.stop = threading.Event()
         self._facts_token = 0
-        self._style()
-        self._build()
+        self._startup_steps()
         # DWM refuses to colour a caption that does not exist yet, so ask again once it is mapped.
         self.root.after(120, self._dark_title_bar)
         self.root.bind("<Map>", lambda _event: self._dark_title_bar(), add="+")
@@ -1375,6 +1397,38 @@ class App:
             self._about_status.set("Details copied to the clipboard.")
 
     # ---------------------------------------------------------------- startup
+    def _startup_steps(self) -> None:
+        """The splash covers real preparation, and its bar follows it step by step.
+
+        Every entry is work the window genuinely needs before it is usable: the theme, the
+        widget tree, a probe of the repair tools (so a missing ffmpeg is known at startup
+        instead of at the first Repair click), and the update check, whose network call then
+        overlaps the rest of startup instead of waiting behind it.
+        """
+        steps = [
+            ("theme", self._style),
+            ("window", self._build),
+            ("repair tools", self._probe_tools),
+            ("update check", self._auto_check_updates),
+        ]
+        splash = self.splash                # always set: __init__ makes it before these steps
+        for index, (label, task) in enumerate(steps):
+            if splash is not None:
+                splash.set_step(index, len(steps), label)
+            task()
+        if splash is not None:
+            splash.finish()
+
+    def _probe_tools(self) -> None:
+        """Find the repair tools now: real work during the splash, honest status after it."""
+        from .external import mp3val_path
+        from .ffmpeg import have_ffmpeg
+
+        if not have_ffmpeg():
+            self.status.set("ffmpeg was not found — repairs need it (run mediarescue doctor).")
+        elif not mp3val_path():
+            self.status.set("Ready — mp3val is missing, so MP3 frame repair is unavailable.")
+
     def _reveal(self) -> None:
         """Swap the splash for the real window once the minimum show time has passed."""
         elapsed = (time.monotonic() - self._splash_started) * 1000
@@ -1386,13 +1440,13 @@ class App:
             splash.close()
         self.root.deiconify()
         self._dark_title_bar()
-        self._auto_check_updates()
 
     def _auto_check_updates(self) -> None:
         """Speak up when the repo has a newer release — no menu visit required.
 
-        The check is a network round trip, so it runs off the UI thread; only a confirmed
-        newer release wakes the window, and a release the user skipped stays skipped.
+        Started during the splash so the network call overlaps startup. The check is a network
+        round trip, so it runs off the UI thread; only a confirmed newer release wakes the
+        window, and a release the user skipped stays skipped.
         """
         def worker() -> None:
             info = update.check_latest()
@@ -1403,6 +1457,9 @@ class App:
         threading.Thread(target=worker, daemon=True).start()
 
     def _announce_update(self, info: dict) -> None:
+        if self.splash is not None:            # still starting up — the window must be there
+            self.root.after(250, lambda: self._announce_update(info))
+            return
         self.status.set(f"v{info['latest']} is out ({info['published']}).")
         UpdateDialog(self, info)
 
