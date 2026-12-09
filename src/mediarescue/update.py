@@ -174,16 +174,32 @@ def start_installer(setup: Path, app_exe: Path) -> None:
     """
     if os.name != "nt":
         raise OSError("self-update is a Windows installer hand-off; update this build manually")
-    # One invisible wrapper owns the sequence: wait for the installer, then reopen the app --
-    # unconditionally, so a cancelled update leaves the old version and the app returns.
-    # PowerShell, not `cmd /c start`: the `start` builtin materialises a console window even
-    # under CREATE_NO_WINDOW (this desktop proved it), while a plain hidden powershell cannot.
-    # Start-Process goes through ShellExecute, so elevation still works wherever UAC prompts.
+    # One invisible helper process owns the sequence. Three rules, each earned the hard way:
+    # no `start` (its builtin materialises a console window even under CREATE_NO_WINDOW),
+    # no `Start-Process -Wait` (it waits for the elevation *stub*, not the installer -- so the
+    # app reopened while files were still being replaced and Inno silently skipped the locked
+    # exe), and the old app must be gone before the installer starts or the same lock bites.
+    # The .NET Process.Start + WaitForExit holds the real elevated process handle; when the
+    # update is cancelled the app still comes back -- on the old version, as it should.
     from .subproc import NO_WINDOW
 
-    script = (f"Start-Process -Wait -FilePath '{setup}' "
-              f"-ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART'; "
-              f"Start-Process -FilePath '{app_exe}'")
+    # /DIR = where the old version already lives. Inno otherwise installs to the *previous*
+    # recorded location (it proved it by happily reinstalling to a scratch dir while the real
+    # app waited in Program Files), and an updater must update the app it was asked about.
+    script = (
+        "$ErrorActionPreference='SilentlyContinue';"
+        f"$app='{app_exe}';"
+        f"$dir='{app_exe.parent}';"
+        "$deadline=(Get-Date).AddSeconds(30);"
+        "while((Get-Date) -lt $deadline -and "
+        "@(Get-Process | Where-Object {$_.Path -eq $app}).Count -gt 0){Start-Sleep -Milliseconds 500};"
+        "$psi=New-Object System.Diagnostics.ProcessStartInfo;"
+        f"$psi.FileName='{setup}';"
+        "$psi.Arguments='/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=\"' + $dir + '\"';"
+        "$psi.UseShellExecute=$true;"
+        "$p=[System.Diagnostics.Process]::Start($psi);"
+        "$p.WaitForExit();"
+        "Start-Process -FilePath $app")
     subprocess.Popen(["powershell.exe", "-NoProfile", "-WindowStyle", "Hidden", "-Command", script],
                      close_fds=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                      stderr=subprocess.DEVNULL, **NO_WINDOW)

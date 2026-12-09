@@ -64,7 +64,7 @@ It opens on a splash while it starts — the mark and the name up front, the ver
 `Loading ...` bottom-right, and a thin bar along the bottom edge that reports the real startup
 work (theme, window, repair tools, update check) as each step finishes.
 
-![the mediarescue splash: the mark and the wordmark centred on a paper card, Version : 0.16.1 bottom left, Loading ... bottom right, and a thin amber bar along the bottom edge](docs/splash.png?v=0.16.1)
+![the mediarescue splash: the mark and the wordmark centred on a paper card, Version : 0.16.2 bottom left, Loading ... bottom right, and a thin amber bar along the bottom edge](docs/splash.png?v=0.16.2)
 
 And when the GitHub repo has a newer release, the window says so — once, not on every start. The
 dialog carries the release date and the changelog exactly as it was published, with the three
@@ -141,7 +141,7 @@ mediarescue doctor
 ```
 
 ```
-mediarescue 0.15.3 — doctor
+mediarescue 0.16.2 — doctor
 
   ok    python        3.12.10
   ok    ffmpeg        ffmpeg version N-129398-gbfce5ca571-20261129
@@ -173,7 +173,7 @@ does not. That is a fair bar, and it means Windows will keep showing `Unknown pu
 installer downloads — that is the missing signature, not a problem with the file.
 
 What to do about it today: check the hash. GitHub lists a SHA-256 digest next to every asset, and
-`Get-FileHash .\mediarescue-0.15.3-setup.exe -Algorithm SHA256` reproduces it. A digest that matches
+`Get-FileHash .\mediarescue-0.16.2-setup.exe -Algorithm SHA256` reproduces it. A digest that matches
 proves the bytes are the ones CI built, which is the guarantee the signature would have carried.
 
 `docs/SIGNING.md` records the outcome, the exact wording of the rejection, what a re-application would
@@ -183,7 +183,7 @@ In the meantime, check the hash GitHub lists beside the asset (or the one in the
 running it:
 
 ```powershell
-Get-FileHash .\mediarescue-0.15.3-setup.exe -Algorithm SHA256
+Get-FileHash .\mediarescue-0.16.2-setup.exe -Algorithm SHA256
 ```
 
 ## All-in-one menu
@@ -194,7 +194,7 @@ No flags to remember: run `mediarescue` with no arguments in a terminal and you 
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────┐
-│ mediarescue 0.15.3                                                           │
+│ mediarescue 0.16.2                                                           │
 │ repair damaged video and audio files; originals are never touched            │
 └──────────────────────────────────────────────────────────────────────────────┘
 
@@ -711,8 +711,8 @@ including the SHA-256 the ffmpeg zip must match before it is unpacked:
 # the pinned ffmpeg bundle (tag + digest verified -- see packaging/README.md), then:
 MEDIARESCUE_BUNDLE_FFMPEG_DIR="$PWD/ff-shared/bin" \
   python -m PyInstaller packaging/mediarescue.spec --noconfirm --clean
-"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.3 packaging/mediarescue.iss
-# -> dist-setup/mediarescue-0.15.3-setup.exe
+"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.16.2 packaging\mediarescue.iss
+# -> dist-setup/mediarescue-0.16.2-setup.exe
 ```
 
 See [CHANGELOG.md](CHANGELOG.md) for what changed between versions, and

@@ -51,8 +51,8 @@ env PATH="/c/Windows/system32" ./dist/mediarescue/mediarescue.exe doctor
 # 5. installer (Inno Setup 6; admin, machine-wide into Program Files; on the owner's machine it
 #    lands in D:\Downloads automatically, CI overrides the output with /O)
 mkdir -p dist-exe && cp -a dist/mediarescue dist-exe/
-"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.15.3 packaging/mediarescue.iss
-# -> D:\Downloads\mediarescue-0.15.3-setup.exe
+"$LOCALAPPDATA/Programs/Inno Setup 6/ISCC.exe" /DAppVersion=0.16.2 packaging\mediarescue.iss
+# -> D:\Downloads\mediarescue-0.16.2-setup.exe
 ```
 
 Without `MEDIARESCUE_BUNDLE_FFMPEG_DIR` the spec falls back to `ffmpeg`/`ffprobe` from `PATH`, and the

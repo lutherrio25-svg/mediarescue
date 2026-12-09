@@ -5,9 +5,18 @@
 - **Not one terminal window, ever.** The self-update hand-off used `cmd /c start`, and the
   `start` builtin materialises a console window even under `CREATE_NO_WINDOW` — caught by a
   window-handle probe on the operator's machine, where UAC is silent and a flashing terminal
-  is the one visible flaw. The hand-off is a hidden PowerShell (`Start-Process -Wait`) now:
-  same wait-then-reopen sequence, ShellExecute elevation where UAC really prompts, and zero
-  windows. Every remaining spawn in the app was audited the same way.
+  is the one visible flaw. The hand-off is a hidden PowerShell now: same wait-then-reopen
+  sequence, ShellExecute elevation where UAC really prompts, and zero windows. Every
+  remaining spawn in the app was audited the same way.
+- **The self-update now waits for the installer — and installs where the old version lives.**
+  Two bugs an end-to-end run on the operator's machine caught that no unit test could:
+  `Start-Process -Wait` stops waiting at the elevation *stub*, so the app reopened while the
+  installer was still working and Inno silently skipped the locked exe; and Inno follows the
+  *previous recorded install location*, so an update could land in a folder the user never
+  sees. The hand-off holds the real elevated process handle (`.NET Process.Start` +
+  `WaitForExit`), waits for the old app to exit first, and passes `/DIR` = the app's own
+  directory. Verified live: old install → silent update → app reopens on the new version,
+  zero windows flashed.
 
 ## 0.16.1
 
