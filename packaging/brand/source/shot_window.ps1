@@ -2,8 +2,14 @@ param(
   [string]$Match = "entry_gui",
   [string]$ProcessName = "",
   [string]$FindTitle = "",
-  [string]$Out = "C:\Users\STAR Corps\Documents\mediarescue\packaging\brand\out\ui.png"
+  [string]$Out = ""
 )
+if ($Out -eq "") {
+  # Resolved from the repo, not baked in: this checkout has moved machines before, and a path
+  # from one checkout is a bug waiting to happen. Override with -Out for anywhere else.
+  $Out = Join-Path $PSScriptRoot "..\out\ui.png"
+}
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $Out) | Out-Null
 # PrintWindow on the app's own HWND: captures the window even when another window is on top, which
 # is what you want on a desktop session where the assistant cannot move the mouse.
 Add-Type -AssemblyName System.Drawing
