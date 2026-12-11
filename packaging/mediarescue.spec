@@ -31,6 +31,7 @@ def _tool(name: str) -> str:
 
 icon = root / "packaging" / "mediarescue.ico"
 version_file = root / "packaging" / "version_info.txt"
+app_manifest = root / "packaging" / "app.manifest"
 
 
 def _ffmpeg_binaries() -> list[tuple[str, str]]:
@@ -110,6 +111,7 @@ exe = EXE(
     upx=False,
     icon=str(icon) if icon.is_file() else None,
     version=str(version_file) if version_file.is_file() else None,
+    manifest=str(app_manifest) if app_manifest.is_file() else None,
 )
 
 exe_gui = EXE(
@@ -122,6 +124,7 @@ exe_gui = EXE(
     upx=False,
     icon=str(icon) if icon.is_file() else None,
     version=str(version_file) if version_file.is_file() else None,
+    manifest=str(app_manifest) if app_manifest.is_file() else None,
 )
 
 coll = COLLECT(

@@ -45,6 +45,8 @@ ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 UninstallDisplayIcon={app}\{#AppExe}
 ChangesEnvironment=no
+; Explorer must pick up the file associations below the moment the install ends.
+ChangesAssociations=yes
 
 [Files]
 ; The installer ships the window build only: the console exe is a repo/CI tool (acceptance runs,
@@ -62,6 +64,72 @@ Source: "..\licenses\*"; DestDir: "{app}\licenses"; Flags: ignoreversion recurse
 ; build replaced them, and Inno would otherwise leave ~360 MB of orphans behind forever on upgrade.
 ; Wiping _internal before copying is the honest way to make an onedir upgrade equal a clean install.
 Type: filesandordirs; Name: "{app}\_internal"
+
+[Registry]
+; File associations for the media the engine repairs (diagnose.MEDIA_SUFFIXES, minus image
+; types -- those belong to a viewer). Two entries per type, both polite: "Open with
+; mediarescue" appears in the Open With list without stealing the default handler, and the
+; context menu gains "Repair with mediarescue" beside the system's own verbs. Uninstall
+; removes exactly what install added.
+Root: HKLM; Subkey: "Software\Classes\mediarescue.media"; ValueType: string; ValueData: "mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\mediarescue.media\DefaultIcon"; ValueType: string; ValueData: "{app}\{#AppExe},0"
+Root: HKLM; Subkey: "Software\Classes\mediarescue.media\shell\open\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.mp4\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mp4\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mp4\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mp4\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.m4v\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.m4v\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.m4v\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.m4v\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.mov\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mov\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.m4a\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.m4a\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.3gp\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.3gp\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.3gp\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.3gp\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.mp3\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mp3\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.wav\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.wav\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.flac\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.flac\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.ogg\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.ogg\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.aac\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.aac\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.aac\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.aac\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.mka\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mka\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mka\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mka\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.mkv\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mkv\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mkv\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.mkv\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.webm\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.webm\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.webm\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
+Root: HKLM; Subkey: "Software\Classes\.avi\OpenWithProgids"; ValueType: string; ValueName: "mediarescue.media"; ValueData: ""; Flags: uninsdeletevalue
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.avi\shell\mediarescue.repair"; ValueType: string; ValueData: "Repair with mediarescue"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.avi\shell\mediarescue.repair"; ValueType: string; ValueName: "Icon"; ValueData: "{app}\{#AppExe},0"; Flags: uninsdeletekey
+Root: HKLM; Subkey: "Software\Classes\SystemFileAssociations\.avi\shell\mediarescue.repair\command"; ValueType: string; ValueData: """{app}\{#AppExe}"" ""%1"""
 
 [Icons]
 Name: "{group}\{#AppName}"; Filename: "{app}\{#AppExe}"
