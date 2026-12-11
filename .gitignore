@@ -8,9 +8,19 @@ dist-exe/
 dist-setup/
 .venv/
 .pytest_cache/
+.ruff_cache/
 tests/
 *.repaired.*
 *.trimmed.*
 report.json
 .release-notes-*.md
 *.v1
+# data log, temp dan junk tidak pernah masuk repo: yang di-track hanya software,
+# script, dan data engine yang penting.
+*.log
+*.tmp
+*.temp
+*.bak
+*~
+Thumbs.db
+desktop.ini
