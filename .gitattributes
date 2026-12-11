@@ -2,3 +2,10 @@
 # licenses/SOURCES.md publishes a SHA-256 prefix per file, so a CRLF conversion would make every
 # hash there wrong on the next checkout.
 licenses/** -text
+
+# Rendered art and icons travel as exact bytes too.
+*.png binary
+*.ico binary
+
+# Windows scripts keep CRLF everywhere, including on a Linux checkout that later ships the file.
+*.ps1 text eol=crlf

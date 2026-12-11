@@ -1,8 +1,20 @@
+# The build context is everything the wheel build needs and nothing else: a .venv or a
+# dist-exe in the context makes every docker build ship hundreds of megabytes to the daemon.
 .git
 .github
-dist
-build
-*.egg-info
+.venv
 tests
+docs
+build
+build-exe
+dist
+dist-exe
+dist-setup
+packaging/brand/out
 __pycache__
+.pytest_cache
+.ruff_cache
+*.egg-info
 *.pyc
+*.log
+*.tmp

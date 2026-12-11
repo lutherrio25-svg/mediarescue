@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/banner.png?v=0.16.2" width="820" alt="mediarescue — diagnose and repair damaged video and audio; originals are never modified">
+</p>
+
 # mediarescue
 
 [![container](https://img.shields.io/badge/ghcr.io-mediarescue-2496ed?logo=docker&logoColor=white)](https://github.com/lutherrio25-svg/mediarescue/pkgs/container/mediarescue)
@@ -16,6 +20,17 @@ Built for the failures that actually show up on a real disk: interrupted copies,
 heads, fragmented MP4s that lost their init segment, downloads that never finished. When the index
 is gone and no intact copy exists anywhere, it can search the web for the original upload and
 repair with that.
+
+## Contents
+
+| | |
+|---|---|
+| [Install](#install) | [Windows build and code signing](#windows-build-and-code-signing) |
+| [All-in-one menu](#all-in-one-menu) | [Quick start](#quick-start) |
+| [Which command do I need?](#which-command-do-i-need) | [The one thing that trips everyone up: `--reference`](#the-reference-flag) |
+| [A Matroska file whose header is gone](#a-matroska-file-whose-header-is-gone) | [When the intact file is online instead of on your disk](#when-the-intact-file-is-online-instead-of-on-your-disk) |
+| [When you have no twin at all: let it search](#when-you-have-no-twin-at-all-let-it-search) | [When it cannot be fixed](#when-it-cannot-be-fixed) |
+| [Reference](#reference) | [Development](#development) |
 
 ![mediarescue in a terminal: scan a folder, then repair an AVI index and a cut-off AVI](docs/terminal.png?v=0.15.3)
 
@@ -373,6 +388,7 @@ the GitHub repo really has a newer release does it say so in a dialog with the c
 *Skip This Version*, *Remind Me Later* or *Install Update*, which downloads, verifies and
 installs the update and reopens the app on the new version (no manual reinstall).
 
+<a id="the-reference-flag"></a>
 ## The one thing that trips everyone up: `--reference`
 
 Three damage classes — `fragmented`, `missing-atoms` and `mkv-headless` — mean the file lost the

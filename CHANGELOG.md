@@ -2,6 +2,16 @@
 
 ## 0.16.2
 
+- **The process name is the product name.** Task Manager used to list the app as "Repair damaged
+  video and audio files" — `FileDescription` is what Windows shows as a process' display name.
+  It now reads `mediarescue`, like every other Windows program; the blurb moved to `Comments`.
+- **Right-click a broken file: "Repair with mediarescue".** The installer registers an Open With
+  entry and a context-menu verb for the 14 media types the engine repairs — politely, without
+  stealing the default handler — and the uninstaller removes exactly what it added.
+- **A Windows citizen, not a Python script in a trench coat.** The shipped exes carry a real
+  application manifest: PerMonitorV2 DPI awareness (never bitmap-stretched at any scaling),
+  long-path support, and an unprivileged runtime. The container package's "About" is generated
+  from OCI labels in the Dockerfile, and the image now runs as a non-root user.
 - **The close button closes the work too.** Windows does not take a child down with its parent
   — closing the window mid-repair used to leave ffmpeg chewing files nobody can see. Every
   tool the app starts is tracked now and ended when the window closes (the Stop button stays
