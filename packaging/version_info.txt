@@ -15,8 +15,9 @@ VSVersionInfo(
         StringTable(
           '040904B0',
           [
+            StringStruct('Comments', 'Diagnose and repair damaged audio/video files'),
             StringStruct('CompanyName', 'Star Corps bks'),
-            StringStruct('FileDescription', 'Repair damaged video and audio files'),
+            StringStruct('FileDescription', 'mediarescue'),
             StringStruct('FileVersion', '0.16.2'),
             StringStruct('InternalName', 'mediarescue'),
             StringStruct('LegalCopyright', 'MIT License · Star Corps bks'),
