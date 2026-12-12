@@ -32,7 +32,7 @@ Issues = "https://github.com/lutherrio25-svg/mediarescue/issues"
 Changelog = "https://github.com/lutherrio25-svg/mediarescue/blob/main/CHANGELOG.md"
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "ruff==0.17.5"]
+dev = ["pytest>=8", "ruff==0.17.5", "pyinstaller>=6"]
 
 [project.scripts]
 mediarescue = "mediarescue.cli:main"
