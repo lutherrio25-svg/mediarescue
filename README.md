@@ -73,7 +73,9 @@ implementation: it takes its defaults from the command line's own parser and cal
 diagnose-and-repair code, so the two cannot drift. It keeps the rules — your original file is never
 written to, a repair that fails its own decode check is deleted instead of left behind looking
 repaired, and a healthy file is skipped rather than rewritten. Dropping a file onto the shortcut
-opens the window with that file already filled in.
+opens the window with that file already filled in — and so does the right-click menu: the installer
+adds **Repair with mediarescue** (plus an Open With entry) to the fourteen media types the engine
+repairs, alongside the system's own verbs and never taking over your default player.
 
 It opens on a splash while it starts — the mark and the name up front, the version bottom-left,
 `Loading ...` bottom-right, and a thin bar along the bottom edge that reports the real startup
