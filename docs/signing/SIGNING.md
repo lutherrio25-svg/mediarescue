@@ -96,7 +96,7 @@ both shapes: thumbprint from the store for the cloud/card signer, `.pfx` for a f
    - note the **organization id**, **project slug** and **policy slug**.
 4. Add to the repository: secret `SIGNPATH_API_TOKEN`, and variables `SIGNPATH_ORGANIZATION_ID`,
    `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`.
-5. Enable the job in `docs/signpath-job.yml` (copy it into `.github/workflows/`), then move the release
+5. Enable the job in `docs/signing/signpath-job.yml` (copy it into `.github/workflows/`), then move the release
    upload to use the *signed* artifacts that job returns.
 
 Until step 5, releases keep going out unsigned and the workflow says so in the log — a signature is a

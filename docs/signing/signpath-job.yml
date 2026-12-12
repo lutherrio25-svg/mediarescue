@@ -4,7 +4,7 @@
 # the artifacts/policy slugs exist in their web UI -- a job that references a policy that is not
 # there fails the release.
 #
-#   cp docs/signpath-job.yml .github/workflows/sign-windows.yml
+#   cp docs/signing/signpath-job.yml .github/workflows/sign-windows.yml
 #
 # Then in build-exe.yml, the release upload must use the signed artifacts from this job instead of
 # the ones it uploaded itself: fetch them with actions/download-artifact and upload *those*.

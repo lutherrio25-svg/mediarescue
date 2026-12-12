@@ -112,7 +112,7 @@ SignPath emails you, you install their **GitHub App** on this repository, then c
 
 and you end up with four values: `SIGNPATH_API_TOKEN` (a secret), plus organization id, project slug
 and policy slug (repository variables). Send me the three ids/slugs and put the token into the
-repository secret yourself — then `docs/signpath-job.yml` gets moved into `.github/workflows/` and the
+repository secret yourself — then `docs/signing/signpath-job.yml` gets moved into `.github/workflows/` and the
 release upload switches to the signed artefacts.
 
 Expect the publisher shown to users to read **SignPath Foundation**, not your own name: the certificate

@@ -143,7 +143,7 @@ jobs:
         shell: pwsh
         run: |
           Write-Host "::warning::no signing certificate configured -- this release will show 'Unknown publisher'"
-          Write-Host "see docs/SIGNING.md; the free route is SignPath Foundation for open source"
+          Write-Host "see docs/signing/SIGNING.md; the free route is SignPath Foundation for open source"
 
       - name: build the installer
         shell: pwsh

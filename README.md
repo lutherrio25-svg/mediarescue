@@ -191,7 +191,7 @@ What to do about it today: check the hash. GitHub lists a SHA-256 digest next to
 `Get-FileHash .\mediarescue-0.16.2-setup.exe -Algorithm SHA256` reproduces it. A digest that matches
 proves the bytes are the ones CI built, which is the guarantee the signature would have carried.
 
-`docs/SIGNING.md` records the outcome, the exact wording of the rejection, what a re-application would
+`docs/signing/SIGNING.md` records the outcome, the exact wording of the rejection, what a re-application would
 need, and what a paid certificate would actually buy.
 
 In the meantime, check the hash GitHub lists beside the asset (or the one in the release notes) before

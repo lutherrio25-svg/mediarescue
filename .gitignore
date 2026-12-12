@@ -25,3 +25,6 @@ report.json
 Thumbs.db
 desktop.ini
 packaging/brand/out/
+
+# Catatan serah-terima sesi: lokal saja, tidak pernah di-push.
+docs/handover/

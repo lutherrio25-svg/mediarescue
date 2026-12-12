@@ -79,7 +79,7 @@ location on every start, which is a visible delay for someone who just double-cl
 
 - **An unsigned exe is a warning, not a bug.** SmartScreen says "Unknown publisher" for every
   download that carries no trusted signature, and no amount of packaging changes that. `sign.ps1`
-  signs the two exes and the installer (timestamped, then verified), and `docs/SIGNING.md` records
+  signs the two exes and the installer (timestamped, then verified), and `docs/signing/SIGNING.md` records
   why the free route was declined and what a paid certificate actually buys.
 
 ## Winget
