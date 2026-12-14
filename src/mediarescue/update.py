@@ -17,6 +17,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from . import __version__
+from .subproc import run_tracked
 
 REPO = "lutherrio25-svg/mediarescue"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
@@ -131,6 +132,29 @@ def pick_installer(assets: list[dict]) -> tuple[dict, dict] | None:
     sidecar = next((a for a in assets
                     if a.get("name") == f"{setup.get('name')}.sha256" and a.get("url")), None)
     return (setup, sidecar) if sidecar else None
+
+
+def pick_wheel(assets: list[dict]) -> dict | None:
+    """The release's universal wheel — how a pip build updates itself in place."""
+    wheel = next((a for a in assets
+                  if str(a.get("name", "")).endswith(".whl") and a.get("url")), None)
+    return wheel
+
+
+def pip_install(wheel: Path) -> None:
+    """`pip install --quiet --upgrade <wheel>`, hidden like every other tool spawn.
+
+    This is the pip build's silent install: no browser, no commands to type, and the new
+    code is what opens the next time the app starts. Raises with pip's own last words
+    when the environment says no.
+    """
+    import sys
+
+    result = run_tracked([sys.executable, "-m", "pip", "install", "--quiet", "--upgrade",
+                          str(wheel)], capture_output=True, text=True, timeout=600)
+    if result.returncode != 0:
+        tail = (result.stderr or result.stdout or "pip refused the wheel").strip()[-300:]
+        raise RuntimeError(tail)
 
 
 def download(url: str, dest: Path, progress: Callable[[int, int], None] | None = None) -> None:

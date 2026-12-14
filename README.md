@@ -86,8 +86,11 @@ work (theme, window, repair tools, update check) as each step finishes.
 And when the GitHub repo has a newer release, the window says so — once, not on every start. The
 dialog carries the release date and the changelog exactly as it was published, with the three
 answers that belong there: *Skip This Version* (remembered, never re-offered), *Remind Me Later*,
-and *Install Update*, which downloads the installer, checks it against the published SHA-256,
-installs it silently and reopens the app on the new version — no manual reinstall.
+and *Install Update*, which updates the app from the inside: the installed build fetches the
+installer, checks it against the published SHA-256, runs it silently and reopens on the new
+version — and a pip build upgrades itself from the release's wheel just as quietly. No manual
+reinstall, and no trip to the browser: the update happens in the app, or the dialog says why
+it could not.
 
 ![the mediarescue update dialog: an amber header asking whether to upgrade, the new version and release date on the left, a What's new list on the right, and buttons Skip This Version, Remind Me Later and Install Update](docs/update.png?v=0.16.1)
 

@@ -704,21 +704,28 @@ class UpdateDialog:
         self._close()
 
     def _install(self) -> None:
-        """One click and the app updates itself: download, verify, install, reopen.
+        """One click and the app updates itself — entirely in-app, entirely silent.
 
-        No manual reinstall: the release's own installer is fetched in the background, checked
-        against the published SHA-256, handed to Windows (one UAC prompt for Program Files)
-        and the app reopens on the new version. A pip checkout cannot be swapped this way, so
-        that build is pointed at the release page instead.
+        The installed app fetches the release's installer, checks it against the published
+        SHA-256 and runs it silently before reopening; a pip build upgrades itself in place
+        from the release's wheel. Neither ever sends the user to the browser: the update
+        happens here, or the dialog says why it could not.
         """
+        assets = self.info.get("assets") or []
         if not getattr(sys, "frozen", False):
-            self._close()
-            self.app._open_url(update.LATEST_URL)
+            wheel_asset = update.pick_wheel(assets)
+            if wheel_asset is None:
+                self._install_failed("this release carries no wheel for a pip build")
+                return
+            self._set_buttons("disabled")
+            self.progress_row.pack(fill="x", padx=20, pady=(10, 0), before=self.footer)
+            self._set_progress(f"Downloading v{self.info['latest']}…", 0.0)
+            threading.Thread(target=self._wheel_worker, args=(wheel_asset,),
+                             daemon=True).start()
             return
-        pair = update.pick_installer(self.info.get("assets") or [])
+        pair = update.pick_installer(assets)
         if pair is None:
-            self._close()
-            self.app._open_url(update.LATEST_URL)
+            self._install_failed("this release carries no installer")
             return
         setup_asset, sidecar_asset = pair
         self._set_buttons("disabled")
@@ -726,6 +733,36 @@ class UpdateDialog:
         self._set_progress(f"Downloading v{self.info['latest']}…", 0.0)
         threading.Thread(target=self._download_worker,
                          args=(setup_asset, sidecar_asset), daemon=True).start()
+
+    def _wheel_worker(self, wheel_asset: dict) -> None:
+        """The pip build's silent install: fetch the wheel and upgrade this environment."""
+        import tempfile
+
+        def soon(callback, *args) -> None:                # a closed dialog must not crash a thread
+            with contextlib.suppress(Exception):
+                self.app.root.after(0, callback, *args)
+
+        try:
+            folder = Path(tempfile.mkdtemp(prefix="mediarescue-update-"))
+            wheel = folder / wheel_asset["name"]
+
+            def report(done: int, total: int) -> None:
+                share = (done / total) if total else 0.0
+                soon(self._set_progress,
+                     f"Downloading v{self.info['latest']}… "
+                     f"{done // 1024} / {max(total, 1) // 1024} KB", share)
+
+            update.download(wheel_asset["url"], wheel, progress=report)
+            soon(self._set_progress, "Installing…", 1.0)
+            update.pip_install(wheel)
+            soon(self._wheel_done)
+        except Exception as exc:
+            soon(self._install_failed, str(exc))
+
+    def _wheel_done(self) -> None:
+        self._set_progress(f"Updated to v{self.info['latest']} — reopen the app to use it.",
+                           1.0)
+        self._set_buttons("disabled")     # the running copy keeps its code; the next start is new
 
     def _download_worker(self, setup_asset: dict, sidecar_asset: dict) -> None:
         import tempfile

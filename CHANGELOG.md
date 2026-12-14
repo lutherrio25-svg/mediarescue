@@ -2,6 +2,11 @@
 
 ## 0.16.2
 
+- **The update is the app's business, not the browser's.** *Install Update* never sends anyone
+  to GitHub: the installed build downloads the release's installer, checks it against the
+  published SHA-256, runs it silently and reopens on the new version; a pip build now upgrades
+  itself in place from the release's wheel — same one click, same silence. When something
+  cannot be updated, the dialog says why instead of opening a web page.
 - **The process name is the product name.** Task Manager used to list the app as "Repair damaged
   video and audio files" — `FileDescription` is what Windows shows as a process' display name.
   It now reads `mediarescue`, like every other Windows program; the blurb moved to `Comments`.
