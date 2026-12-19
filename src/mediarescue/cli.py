@@ -90,7 +90,21 @@ def cmd_scan(args) -> int:
     paint = ui.colour_for(ui.enabled(override=False if args.no_color else None))
     if not args.json:
         print(paint(f"{'severity':<16} {'bytes':>12}  {'fix':<3}  file", "dim"))
+        print(paint("─" * 46, "dim"))
     files = list(iter_media(args.paths))
+    # A table of full paths is unreadable: show each file under the folder the user scanned,
+    # and keep the full path only for a file that was typed directly.
+    roots = [Path(p).resolve() for p in args.paths if Path(p).is_dir()]
+
+    def pretty(f: Path) -> str:
+        resolved = f.resolve()
+        for root in roots:
+            try:
+                return str(resolved.relative_to(root))
+            except ValueError:
+                continue
+        return str(f)
+
     jobs = _effective_jobs(args)
 
     def look(f: Path):
@@ -102,7 +116,7 @@ def cmd_scan(args) -> int:
             label = paint(f"{d.severity.value:<16}", SEVERITY_COLOUR.get(d.severity, ""))
             fixable = paint(f"{'yes' if d.recoverable else 'no ':<3}",
                             "green" if d.recoverable else "red")
-            print(f"{label} {d.size:>12,}  {fixable}  {f}")
+            print(f"{label} {d.size:>12,}  {fixable}  {pretty(f)}")
 
     if jobs > 1 and len(files) > 1:
         # map() keeps file order while running several diagnoses at once: a scan of a folder is
