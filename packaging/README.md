@@ -25,10 +25,10 @@ a repo/CI tool and the pip wheel, not something to drop into a stranger's Start 
 #    BtbN republishes `latest` daily, so a moving tag made two builds of one commit ship
 #    different ffmpeg. Bump tag, file and digest here AND in build-exe.yml together.
 curl -fL --retry 3 -o ff-shared.zip \
-  https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-N-129398-gbfce5ca571-win64-lgpl-shared.zip
-echo "5bb0543c39e4aa75e712fc778a101ef34a9b3d156ef2d971ffe30a1c711ffe38  ff-shared.zip" | sha256sum -c -
+  https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-19-13-21/ffmpeg-N-130314-g0fdbea2f63-win64-lgpl-shared.zip
+echo "5249041bc48cda53338b3b3e815f57e391597ecb215a4e87b35a4512b2bb5e3b  ff-shared.zip" | sha256sum -c -
 unzip -q ff-shared.zip -d ff-shared
-mv ff-shared/ffmpeg-N-129398-gbfce5ca571-win64-lgpl-shared/bin ff-shared/bin
+mv ff-shared/ffmpeg-N-130314-g0fdbea2f63-win64-lgpl-shared/bin ff-shared/bin
 rm -f ff-shared/bin/ffplay.exe
 
 # 1b. mp3val (pinned, official SHA-256 from SourceForge's best_release.json): the MP3 frame

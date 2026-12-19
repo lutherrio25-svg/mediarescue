@@ -39,9 +39,10 @@ jobs:
           # Pinned on purpose. BtbN republishes the `latest` tag every day, so building against
           # "latest" means the ffmpeg inside the installer changes without a commit, the version
           # printed by `mediarescue doctor` drifts, and nobody can rebuild a release byte-comparably.
-          # Bump all three lines together (tag, file, digest) and re-run the licence check.
-          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-11-29-12-41/ffmpeg-N-129398-gbfce5ca571-win64-lgpl-shared.zip
-          FFMPEG_SHA256: 5bb0543c39e4aa75e712fc778a101ef34a9b3d156ef2d971ffe30a1c711ffe38
+          # BtbN prunes dated releases after about ten days, so a stale pin is a 404: bump all
+          # three lines (tag, file, digest) together, then re-run the licence check.
+          FFMPEG_URL: https://github.com/BtbN/FFmpeg-Builds/releases/download/autobuild-2026-12-19-13-21/ffmpeg-N-130314-g0fdbea2f63-win64-lgpl-shared.zip
+          FFMPEG_SHA256: 5249041bc48cda53338b3b3e815f57e391597ecb215a4e87b35a4512b2bb5e3b
         run: |
           $zip = Join-Path $env:RUNNER_TEMP "ffmpeg.zip"
           # Shared build: ffmpeg.exe and ffprobe.exe stay under a megabyte each and share one
