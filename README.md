@@ -9,17 +9,17 @@
 [![tests](https://github.com/lutherrio25-svg/mediarescue/actions/workflows/tests.yml/badge.svg)](https://github.com/lutherrio25-svg/mediarescue/actions/workflows/tests.yml)
 [![license](https://img.shields.io/github/license/lutherrio25-svg/mediarescue)](LICENSE)
 
-Diagnose and repair damaged audio/video files from the command line. It tells you what is
-wrong with a file, repairs it into a **new** file, and reports exactly what it had to give up.
+Diagnose and repair damaged audio/video files. It tells you what is wrong, writes the repair to a
+**new** file, and reports exactly what it had to give up.
 
 **Originals are never modified.** Nothing is overwritten, nothing is deleted.
 
-Made by **Star Corps bks**.
-
-Built for the failures that actually show up on a real disk: interrupted copies, zero-filled
+Built for the failures that actually show up on a real disk — interrupted copies, zero-filled
 heads, fragmented MP4s that lost their init segment, downloads that never finished. When the index
-is gone and no intact copy exists anywhere, it can search the web for the original upload and
-repair with that.
+is gone and no intact copy exists anywhere, it searches the web for the original upload and
+repairs with that.
+
+Made by **Star Corps bks**.
 
 ## Contents
 
@@ -41,76 +41,87 @@ a placeholder (`PS C:\media>` is not a real machine).
 
 ## Install
 
-**Windows, for people who do not have Python and do not want any:** download
-`mediarescue-<version>-setup.exe` from the [releases page](https://github.com/lutherrio25-svg/mediarescue/releases/latest),
-double-click it, and start **mediarescue** from the Start Menu. It opens a window — no terminal, no
-command to type. The installer goes to `C:\Program Files\mediarescue` (one admin prompt), it carries ffmpeg inside it, and it
-never touches your `PATH`. The exe and the installer are built by CI for every release, so they
-cannot drift from the code.
+### Windows, without Python
 
-A `git clone` (or the Code → ZIP download) carries the **source**, not the program — binaries in
-git history would make every clone carry them forever. One command turns the checkout into the
-installed app, and it checks the installer's SHA-256 before running it:
+Download `mediarescue-<version>-setup.exe` from the
+[releases page](https://github.com/lutherrio25-svg/mediarescue/releases/latest), double-click it,
+and start **mediarescue** from the Start Menu. It opens a window — no terminal, no command to type.
+The installer goes to `C:\Program Files\mediarescue` behind one admin prompt, carries ffmpeg inside,
+and never touches your `PATH`. CI builds the exe and the installer for every release, so the file
+you download cannot drift from the source.
+
+The Start Menu gets one entry: **mediarescue** (the window). The console build is deliberately not
+part of the installer — it belongs to scripts and CI, and ships as the pip wheel on the releases
+page. The two share one ffmpeg wherever both happen to live.
+
+From a `git clone` (or the Code → ZIP download) one command turns the **source** into the installed
+app — binaries never live in git history, so every clone stays small — and it checks the
+installer's SHA-256 before running it:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File get.ps1
 ```
 
-`winget install StarCorpsBks.MediaRescue` will do the same thing without the dig through the releases
-page, once the package is accepted into the community repository — the manifest is
+`winget install StarCorpsBks.MediaRescue` does the same thing without the dig through the releases
+page, once the package is accepted into the community repository: the manifest is
 [in review as PR #486460](https://github.com/microsoft/winget-pkgs/pull/486460), all ten validation
 stages passed, and a volunteer moderator has the last word. Until then, the installer above is the
 same file that manifest points at.
 
-The Start Menu gets one entry: **mediarescue** (the window). The console build is deliberately not
-part of the installer — it is the tool for scripts and CI, available as the pip wheel on the
-releases page — and the two share one ffmpeg wherever both happen to live.
+### The window
 
 ![the mediarescue window: the mark and wordmark in the app bar with Help and Repair, one source card carrying the file and its two pickers, and the four tabs — Summary, Diagnosis, Options, Activity Log](docs/window.png?v=0.16.2)
 
 The window is a shell around the same decisions the command line makes, not a second
 implementation: it takes its defaults from the command line's own parser and calls the same
-diagnose-and-repair code, so the two cannot drift. It keeps the rules — your original file is never
+diagnose-and-repair code, so the two cannot drift. The rules hold — your original file is never
 written to, a repair that fails its own decode check is deleted instead of left behind looking
-repaired, and a healthy file is skipped rather than rewritten. Dropping a file onto the shortcut
-opens the window with that file already filled in — and so does the right-click menu: the installer
-adds **Repair with mediarescue** (plus an Open With entry) to the fourteen media types the engine
-repairs, alongside the system's own verbs and never taking over your default player.
+repaired, and a healthy file is skipped rather than rewritten.
 
-A folder gets the same treatment automatically: pick one and the window **scans it first** — every
-media file diagnosed, worst first — then the Summary tab lists exactly what Repair is about to fix
+A file reaches it three ways: dropped onto the shortcut, picked with **Choose file**, or via the
+right-click menu — the installer adds **Repair with mediarescue** (plus an Open With entry) to the
+fourteen media types the engine repairs, beside the system's own verbs and never taking over your
+default player.
+
+A folder gets the same treatment automatically: the window **scans it first**, every media file
+diagnosed worst-first, and the Summary tab lists exactly what Repair is about to fix
 (`1 of 2 files need repair`) while the healthy files are counted and left alone. The rare options
 (Reference, Save in, Strategy) live in the Options tab, so the main column stays one sentence:
 this file, then Repair.
 
-It opens on a splash while it starts — the mark and the name up front, the version bottom-left,
-`Loading ...` bottom-right, and a thin bar along the bottom edge that reports the real startup
-work (theme, window, repair tools, update check) as each step finishes.
+It opens on a splash while it starts — mark and name up front, `Version : x.y.z` bottom-left,
+`Loading ...` bottom-right, and a thin bar that reports the real startup work (theme, window,
+repair tools, update check) as each step finishes:
 
 ![the mediarescue splash: the mark and the wordmark centred on a paper card, Version : 0.16.2 bottom left, Loading ... bottom right, and a thin amber bar along the bottom edge](docs/splash.png?v=0.16.2)
 
-And when the GitHub repo has a newer release, the window says so — once, not on every start. The
-dialog carries the release date and the changelog exactly as it was published, with the three
-answers that belong there: *Skip This Version* (remembered, never re-offered), *Remind Me Later*,
-and *Install Update*, which updates the app from the inside: the installed build fetches the
-installer, checks it against the published SHA-256, runs it silently and reopens on the new
-version — and a pip build upgrades itself from the release's wheel just as quietly. No manual
-reinstall, and no trip to the browser: the update happens in the app, or the dialog says why
-it could not.
+When the GitHub repo has a newer release, the window says so — once, not on every start. The dialog
+carries the release date and the changelog exactly as published, with three answers: *Skip This
+Version* (remembered, never re-offered), *Remind Me Later*, and *Install Update* — which updates the
+app from the inside. The installed build fetches the installer, checks it against the published
+SHA-256, runs it silently and reopens on the new version; a pip build upgrades itself from the
+release's wheel just as quietly. No manual reinstall, no trip to the browser: the update happens in
+the app, or the dialog says why it could not.
 
 ![the mediarescue update dialog: an amber header asking whether to upgrade, the new version and release date on the left, a What's new list on the right, and buttons Skip This Version, Remind Me Later and Install Update](docs/update.png?v=0.16.1)
+
+### ffmpeg, mp3val, and what ships
 
 The installer carries a **shared LGPL build of ffmpeg** from
 [BtbN's FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) — one `ffmpeg.exe`, one
 `ffprobe.exe` and the shared libraries beside them — so nothing else has to be installed. That build
-is LGPL-3.0-or-later (the build is configured `--enable-version3`, which is what `ffmpeg -L` in the
-installed folder prints) and runs as a separate program: mediarescue stays MIT, calls ffmpeg through
-its command line only, and nothing in this repository is derived from ffmpeg. The static GPL pair
-used before was replaced on purpose (it was 336 MiB of two copies of the same codecs, and its
-GPL-only parts were never needed to repair a container). What ships is spelled out file by file in
-[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), together with the full text in `licenses/`.
+is LGPL-3.0-or-later (configured `--enable-version3`, which is what `ffmpeg -L` in the installed
+folder prints) and runs as a separate program: mediarescue stays MIT, calls ffmpeg through its
+command line only, and nothing in this repository is derived from ffmpeg. The static GPL pair used
+before was replaced on purpose — 336 MiB of two copies of the same codecs, with GPL-only parts
+never needed to repair a container. What ships is spelled out file by file in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), with the full text in `licenses/`.
 
-If you would rather have the command line and already use Python:
+`mp3val` ships inside the installer too — `fix` rebuilds damaged MP3 frame streams out of the box.
+A pip install finds it on `PATH` (or `MEDIARESCUE_MP3VAL` if you keep your own build); without it
+the tool still runs and says the damage was left alone.
+
+### Command line, without the installer
 
 ```bash
 python -m pip install "git+https://github.com/lutherrio25-svg/mediarescue.git"
@@ -128,9 +139,9 @@ Requires Python 3.10+ and `ffmpeg` + `ffprobe` on your `PATH`:
 | macOS | `brew install ffmpeg` |
 | Debian/Ubuntu | `sudo apt install ffmpeg` |
 
-`winget` only updates `PATH` for **new** shells, so close the terminal and open a fresh one.
-Confirm with `ffmpeg -version` and `mediarescue --version`. If ffmpeg lives somewhere unusual,
-point at it with `MEDIARESCUE_FFMPEG` / `MEDIARESCUE_FFPROBE`.
+`winget` only updates `PATH` for **new** shells — close the terminal and open a fresh one. Confirm
+with `ffmpeg -version` and `mediarescue --version`. If ffmpeg lives somewhere unusual, point at it
+with `MEDIARESCUE_FFMPEG` / `MEDIARESCUE_FFPROBE`.
 
 `pip: command not found` means Python itself is missing (on Windows the `python` in `WindowsApps`
 is only a Microsoft Store stub). Install it first, then reopen the terminal:
@@ -141,7 +152,7 @@ is only a Microsoft Store stub). Install it first, then reopen the terminal:
 | macOS | `brew install python` |
 | Debian/Ubuntu | `sudo apt install python3 python3-pip python3-venv` |
 
-A virtual environment keeps the tool out of the system Python, and puts a `mediarescue` command in
+A virtual environment keeps the tool out of the system Python and puts a `mediarescue` command in
 its `Scripts` (Windows) or `bin` (macOS/Linux) folder:
 
 ```bash
@@ -156,11 +167,9 @@ No Python on the machine? The published container already has ffmpeg inside:
 docker run --rm -v "D:/broken:/media" ghcr.io/lutherrio25-svg/mediarescue:latest scan /media
 ```
 
-`mp3val` ships inside the installer — `fix` rebuilds damaged MP3 frame streams out of the box. A
-pip install finds it on `PATH` (or `MEDIARESCUE_MP3VAL` if you keep your own build); without it the
-tool still runs and says the damage was left alone.
+### The doctor
 
-Or just ask the tool itself:
+Ask the tool itself:
 
 ```bash
 mediarescue doctor
@@ -181,36 +190,33 @@ ready: everything this tool needs is present
 ```
 
 `opt` marks an optional helper: the tool is ready without it, it just repairs fewer formats.
-Anything *required* that is missing is printed as `FAIL` together with the command that fixes
-it, and the exit code is 1.
+Anything *required* that is missing prints as `FAIL` together with the command that fixes it, and
+the exit code is 1.
 
 The `write access` line checks the folder you are standing in, and a read-only one is not a
 problem — Git Bash opened from the Start menu sits in `C:\Program Files\Git`, and the tool still
-writes every repaired copy beside the original. Pass `--workdir D:/fixed` only when you want the
+writes every repaired copy beside the original. Pass `--workdir D:/fixed` only when you want that
 check to test a specific folder.
 
 ## Windows build and code signing
 
-The installer and both executables are built in CI from this repository on every tag, so the file you
-download is the file this source produced. They are **not code signed**. This project applied for free
-code signing through the [SignPath Foundation](https://signpath.org/) and was declined on 2026-11-22:
-the Foundation signs projects that already have visible community adoption, and a six-day-old repository
-does not. That is a fair bar, and it means Windows will keep showing `Unknown publisher` when the
-installer downloads — that is the missing signature, not a problem with the file.
+The installer and both executables are built in CI from this repository on every tag, so the file
+you download is the file this source produced. They are **not code signed**. This project applied
+for free code signing through the [SignPath Foundation](https://signpath.org/) and was declined on
+2026-11-22: the Foundation signs projects that already have visible community adoption, and a
+six-day-old repository does not. That is a fair bar, and it means Windows keeps showing
+`Unknown publisher` for a downloaded installer — the missing signature, not a problem with the
+file.
 
-What to do about it today: check the hash. GitHub lists a SHA-256 digest next to every asset, and
-`Get-FileHash .\mediarescue-0.16.2-setup.exe -Algorithm SHA256` reproduces it. A digest that matches
-proves the bytes are the ones CI built, which is the guarantee the signature would have carried.
-
-`docs/signing/SIGNING.md` records the outcome, the exact wording of the rejection, what a re-application would
-need, and what a paid certificate would actually buy.
-
-In the meantime, check the hash GitHub lists beside the asset (or the one in the release notes) before
-running it:
+What replaces the signature today is the digest: GitHub lists a SHA-256 next to every asset, and
 
 ```powershell
 Get-FileHash .\mediarescue-0.16.2-setup.exe -Algorithm SHA256
 ```
+
+reproduces it. A matching digest proves the bytes are the ones CI built — the guarantee a signature
+would have carried. [`docs/signing/SIGNING.md`](docs/signing/SIGNING.md) records the rejection, what
+a re-application would need, and what a paid certificate would actually buy.
 
 ## All-in-one menu
 
@@ -236,14 +242,12 @@ No flags to remember: run `mediarescue` with no arguments in a terminal and you 
   ↑/↓ move  ·  Enter choose  ·  0 quits
 ```
 
-Use the arrow keys and press Enter, or just type the number and press Enter — whichever you
-prefer. Every row says what it does in plain words, so you never have to guess what "scan" or
-"fix" means. Each choice asks for the path it needs and then runs the same command you would have
-typed: the menu calls the CLI, it does not re-implement it, so the two can never disagree.
-
-`mediarescue menu` opens it explicitly. From a script (stdin or stdout not a terminal) a bare
-`mediarescue` prints the help and exits 2 instead of waiting for input, so nothing ever hangs.
-On a legacy console code page the frame falls back to `+ - |` characters instead of crashing.
+Arrow keys or a number, then Enter — every row says what it does in plain words, so you never have
+to guess what "scan" or "fix" means. Each choice asks for the path it needs and then runs the same
+command you would have typed: the menu calls the CLI, it does not re-implement it, so the two can
+never disagree. `mediarescue menu` opens it explicitly. From a script (stdin or stdout not a
+terminal) a bare `mediarescue` prints the help and exits 2 instead of waiting for input, so nothing
+ever hangs. On a legacy console code page the frame falls back to `+ - |` instead of crashing.
 
 ## Quick start
 
@@ -257,25 +261,27 @@ mediarescue scan "D:/broken-file"
 
 ```
 severity                bytes  fix  file
-corrupt-index         313,248  yes  D:\broken-file\clip.avi
-healthy                61,678  yes  D:\broken-file\holiday.mp4
-corrupt-index         266,260  yes  D:\broken-file\webcam.avi
+──────────────────────────────────────────────
+corrupt-index         313,248  yes  clip.avi
+healthy                61,678  yes  holiday.mp4
+corrupt-index         266,260  yes  webcam.avi
 
 3 scanned, 2 damaged, 2 repairable, 0 need a reference file
 next: mediarescue fix "D:\broken-file" --out-dir "D:\broken-file\recovered"
 ```
 
 Read it left to right: what is wrong, how big, whether it can be rebuilt (`fix` = yes/no, coloured
-green or red in a terminal), and which file. The last line tells you the exact command to run next,
-with your own path already filled in. Add `--out report.json` to keep the full details.
+green or red), and which file — shown relative to the folder you scanned, so the table stays
+readable. The last line is the exact command to run next, with your own path already filled in.
+Add `--out report.json` to keep the full details.
 
 ![mediarescue scan output: a header row, one coloured line per file, and the next command to run](docs/scan.png?v=0.15.3)
 
-`C:\media` in that screenshot is a placeholder folder, not a real machine; the paths are otherwise
-exactly what the tool printed.
+`C:\media` in that screenshot is a placeholder folder, not a real machine, and it predates the
+table's switch to relative paths — both are exactly what the tool printed.
 
 That reads headers only — for Matroska it also confirms the EBML header, `Info` and `Tracks`
-parse. Add `--deep` to decode every file as well — slower, but it is the only way to catch damage
+parse. Add `--deep` to decode every file as well: slower, but it is the only way to catch damage
 inside MP3/AVI, or a junk payload hiding behind a perfect index or behind intact Matroska headers:
 
 ```bash
@@ -289,13 +295,13 @@ mediarescue scan "D:/broken-file" --deep --jobs 4 --deep-seconds 30   # the same
 six 90-second files went **3.83s → 2.13s** at `--jobs 4` on this 8-core machine. The report keeps
 folder order either way.
 
-**2. Repair the damaged file.** Leave the strategy on `auto` — it is chosen from the scan
-result:
+**2. Repair the damaged file.** Leave the strategy on `auto` — it is chosen from the scan result:
+
 ```bash
 mediarescue fix "D:/broken-file/clip.mp4" -o "D:/fixed/clip.mp4"
 ```
 
-You get one diagnosis line, then JSON saying what it did:
+One diagnosis line, then JSON saying what it did:
 
 ```
 diagnosis: missing-trailer — mdat declares 26,383,400 bytes but file is 18,530,556;
@@ -320,12 +326,12 @@ repair that writes a file but leaves broken payload exits with `1`, because a pl
 full of silence is not a fix. Add `--deep` to decode the *input* first (same check as
 `scan --deep`), or `--no-verify` to skip the check on the output.
 
-`-o` names the exact output file. `--out-dir` does the same thing for one file as for a folder: it
-collects the repaired file into that folder under `<name>.repaired.<ext>`, so a batch of one and a
-batch of fifty land in the same place.
+`-o` names the exact output file. `--out-dir` does the same for one file as for a folder: it
+collects the repaired file under `<name>.repaired.<ext>`, so a batch of one and a batch of fifty
+land in the same place.
 
-**Repairing a whole folder** works the same way — point `fix` at it. Damaged files are repaired,
-healthy ones are left untouched, and the exit code is `1` if anything failed:
+**A whole folder** works the same way — point `fix` at it. Damaged files are repaired, healthy ones
+are left untouched, and the exit code is `1` if anything failed:
 
 ```bash
 mediarescue fix "D:/broken-file" --out-dir "D:/fixed"
@@ -364,14 +370,14 @@ mediarescue verify "D:/fixed/clip.mp4"
 clean       12.08s  clip.mp4  every frame decoded
 ```
 
-`verify` runs the same decode-and-count check `fix` applies to its own output, so you can put a
-file repaired by anything — this tool, another program, a friend's laptop — through the same gate.
-Exit code `0` means every frame decoded, `1` means decode errors (it prints how many and the first
-one), `2` a missing file, `3` no ffmpeg. `--seconds 30` checks only the opening half-minute,
-`--json` gives the same result as data. It takes folders as well as files — the natural question
-after a batch repair is "did all of these actually come out?" — and `--jobs N` checks several at
-once, in the order you listed them: six 90-second files went **7.73s → 5.30s** at `--jobs 4`. The
-raw command behind it is:
+`verify` runs the same decode-and-count check `fix` applies to its own output, so a file repaired
+by anything — this tool, another program, a friend's laptop — goes through the same gate. Exit
+code `0` means every frame decoded, `1` means decode errors (it prints how many and the first one),
+`2` a missing file, `3` no ffmpeg. `--seconds 30` checks only the opening half-minute, `--json`
+gives the same result as data. It takes folders as well as files — the natural question after a
+batch repair is "did all of these actually come out?" — and `--jobs N` checks several at once, in
+the order you listed them: six 90-second files went **7.73s → 5.30s** at `--jobs 4`. The raw
+command behind it is:
 
 ```bash
 ffmpeg -v error -i "D:/fixed/clip.mp4" -f null -
@@ -393,11 +399,6 @@ Nothing printed means the frames really decode. Then open the file and look at i
 | Everything already looks fine | `mediarescue fix good.mp4 -o copy.mp4` rewrites the container cleanly |
 | Damaged file, and you have no intact copy anywhere | `mediarescue source bad.mp4` searches the web for the original and repairs with it |
 | Wondering whether a newer release exists | `mediarescue check-update` (exit 1 = update waiting, 3 = GitHub unreachable) |
-
-The window keeps track of this by itself: it opens with a splash while it builds, and only when
-the GitHub repo really has a newer release does it say so in a dialog with the changelog —
-*Skip This Version*, *Remind Me Later* or *Install Update*, which downloads, verifies and
-installs the update and reopens the app on the new version (no manual reinstall).
 
 <a id="the-reference-flag"></a>
 ## The one thing that trips everyone up: `--reference`
@@ -435,8 +436,9 @@ audio. `ffmpeg` will not even open the file: *EBML header parsing failed*.
 
 ```
 severity                bytes  fix  file
-mkv-headless          590,643  yes  D:\broken\lecture.mkv
-healthy               908,681  yes  D:\broken\lecture-full.mkv
+──────────────────────────────────────────────
+mkv-headless          590,643  yes  lecture.mkv
+healthy               908,681  yes  lecture-full.mkv
 
 2 scanned, 1 damaged: 0 repairable now, 1 need a reference file
 next: mediarescue fix "D:\broken" --out-dir "D:\broken\recovered"
@@ -542,11 +544,10 @@ Notes that save a support round-trip:
 ## When you have no twin at all: let it search
 
 Most damaged downloads have an intact twin somewhere on the internet — the same upload on a file
-host or on the site it came from. Instead of hunting for it yourself:
-
-The search needs no API key: the Internet Archive, Wikimedia Commons and Openverse are asked
-directly over JSON (archive.org is where most originals of broken downloads live), with Tavily
-ahead of them if you happen to have a key and DuckDuckGo/Bing scraping behind.
+host or on the site it came from. The search needs no API key: the Internet Archive, Wikimedia
+Commons and Openverse are asked directly over JSON (archive.org is where most originals of broken
+downloads live), with Tavily ahead of them if you happen to have a key and DuckDuckGo/Bing scraping
+behind.
 
 ```bash
 mediarescue source "D:/broken-file/clip.mp4"
