@@ -1,6 +1,6 @@
 # Run the CLI without installing Python or ffmpeg on the host:
 #   docker run --rm -v "D:/broken:/media" ghcr.io/lutherrio25-svg/mediarescue:latest scan /media
-FROM python:3.12-slim
+FROM python:3.14-slim
 
 # The container package's "About" on GitHub Packages is generated from these labels: title,
 # description, source and licence live here, not on any website form.

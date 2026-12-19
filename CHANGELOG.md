@@ -2,6 +2,11 @@
 
 ## 0.16.2
 
+- **Open a folder and the window does the finding.** Picking a folder now runs a scan first —
+  every media file diagnosed, worst first — and the Summary tab lists exactly what Repair is
+  about to fix (`1 of 2 files need repair`), with the healthy files counted and left alone.
+  The rare options (Reference, Save in, Strategy) moved to the Options tab where the long
+  strategy names finally have room; the main column is now one sentence: this file, then Repair.
 - **The update is the app's business, not the browser's.** *Install Update* never sends anyone
   to GitHub: the installed build downloads the release's installer, checks it against the
   published SHA-256, runs it silently and reopens on the new version; a pip build now upgrades

@@ -240,6 +240,34 @@ def find_files(target: Path) -> list[Path]:
     return [Path(p) for p in iter_media([str(target)])]
 
 
+def scan_folder(folder: Path) -> dict:
+    """Every media file in the folder, diagnosed — the window's `scan`, before any repair.
+
+    This is what makes "open a folder" smart: instead of asking the user to know which files
+    are broken, the window finds them (worst first) and shows what Repair is about to touch.
+    Returns the counts plus the damaged rows as (name, severity text, colour, size, severity).
+    """
+    worst_first = {"headerless": 0, "empty": 1, "corrupt-payload": 2, "corrupt-index": 2,
+                   "missing-trailer": 3, "fragmented": 3, "missing-atoms": 3,
+                   "mkv-headless": 3, "unsupported": 4, "healthy": 9, "": 9}
+    damaged: list[tuple] = []
+    healthy = 0
+    for path in find_files(folder):
+        try:
+            facts = inspect(path, deep=False)
+        except Exception:                              # a scan must not die on one odd file
+            facts = {"severity": "unreadable", "severity_text": "could not be read",
+                     "tone": BAD, "size_text": "—"}
+        if facts.get("severity") == "healthy":
+            healthy += 1
+            continue
+        damaged.append((path.name, facts.get("severity_text") or "damaged",
+                        facts.get("tone") or WARN, facts.get("size_text") or "—",
+                        str(facts.get("severity") or "")))
+    damaged.sort(key=lambda row: worst_first.get(row[4], 5))
+    return {"total": healthy + len(damaged), "healthy": healthy, "damaged": damaged}
+
+
 def repair_target(target: Path, reference: Path | None = None, deep: bool = False,
                   log: Callable[[str], None] | None = None,
                   stopped: threading.Event | None = None, *,
@@ -472,6 +500,10 @@ class PillButton:
 
     def pack(self, **kwargs):
         self.canvas.pack(**kwargs)
+        return self
+
+    def pack_forget(self):
+        self.canvas.pack_forget()
         return self
 
     def grid(self, **kwargs):
@@ -1014,14 +1046,14 @@ class App:
         # Actions are packed first so they keep the right edge when the window is dragged narrow.
         self.go = PillButton(bar, tk, "Repair", self._start, kind="primary", width=118, height=36)
         self.go.pack(side="right", padx=(10, 18), pady=13)
+        # Stop and Results are not idle decoration: each one appears only when it can act, so the
+        # idle bar shows one action instead of three buttons of which two are dim.
         self.stop_button = PillButton(bar, tk, "Stop", self._stop, kind="ghost", width=80,
                                       height=36)
         self.stop_button.configure(state="disabled")
-        self.stop_button.pack(side="right", pady=13)
         self.open_dir = PillButton(bar, tk, "Results", self._open_folder, kind="ghost", width=88,
                                    height=36)
         self.open_dir.configure(state="disabled")
-        self.open_dir.pack(side="right", pady=13)
 
         mark = tk.Canvas(bar, width=34, height=34, bg=MENU, highlightthickness=0, bd=0)
         mark.pack(side="left", padx=(18, 11), pady=14)
@@ -1057,15 +1089,20 @@ class App:
 
         shell = tk.Frame(self.root, bg=BG)
         shell.pack(fill="both", expand=True, padx=18, pady=(14, 12))
-        self._source_card(shell)
-        self._paths_card(shell)
-        self._tabs_card(shell)
+        self._input_card(shell)
+        self._tabs(shell)
 
     def _micro(self, parent, text: str):
         """An 8 pt uppercase label: the only place the window shouts, and it never shouts twice."""
         return self.tk.Label(parent, text=text, bg=PANEL, fg=LABEL, font=_f(8, "bold"), anchor="w")
 
-    def _source_card(self, parent) -> None:
+    def _input_card(self, parent) -> None:
+        """One card for the file: the name, what is in it, and the two ways to pick one.
+
+        The options live in the Options tab — they are rare, they are long, and keeping them
+        out of the main column is what lets the window read top to bottom as one sentence:
+        this file, then Repair.
+        """
         tk = self.tk
         self.source_card = Card(parent, tk, dashed=True)
         card = self.source_card.pack(fill="x")
@@ -1092,34 +1129,8 @@ class App:
                                           width=118)
         self.open_folder_btn.pack(side="left")
 
-    def _paths_card(self, parent) -> None:
-        tk, ttk = self.tk, self.ttk
-        card = Card(parent, tk, pad=(18, 14)).pack(fill="x", pady=(12, 0))
-        grid = card.body
-        grid.columnconfigure(1, weight=1)
-        self._micro(grid, "FILES & OPTIONS").grid(row=0, column=0, columnspan=2, sticky="w",
-                                                 pady=(0, 4))
-        tk.Frame(grid, bg=BORDER, height=1).grid(row=1, column=0, columnspan=4, sticky="ew",
-                                                 pady=(0, 10))
-
         self.target_var = tk.StringVar(value="")
-        self.ref_var = tk.StringVar(value="")
-        self._ref_job: str | None = None
-        self.ref_var.trace_add("write", self._reference_typed)
-        self.output_var = tk.StringVar(value="")
-        self.strategy_var = tk.StringVar(value=STRATEGIES[0][0])
         self.target_var.trace_add("write", self._source_typed)
-
-        reference_entry = ttk.Entry(grid, textvariable=self.ref_var, font=_f(9))
-        self._field_row(grid, 2, "REFERENCE", reference_entry, "Browse…",
-                        self._choose_reference, hint="only when the index is gone")
-        output_entry = ttk.Entry(grid, textvariable=self.output_var, font=_f(9))
-        self._field_row(grid, 3, "SAVE IN", output_entry, "Browse…", self._choose_output,
-                        hint="empty = beside the original")
-        self.strategy_box = ttk.Combobox(grid, textvariable=self.strategy_var, state="readonly",
-                                         values=[label for label, _value in STRATEGIES],
-                                         font=_f(9))
-        self._field_row(grid, 4, "STRATEGY", self.strategy_box, "Reset", self._reset_options)
         self._source_typed()          # empty field on boot: Repair starts dark
 
     def _source_typed(self, *_args) -> None:
@@ -1135,25 +1146,24 @@ class App:
             self.source_name.configure(text="No file chosen")
             self.source_info.configure(text="Drag a damaged video or audio file onto this window.")
 
-    def _field_row(self, grid, row: int, label: str, field, button_label: str, command,
-                   hint: str | None = None) -> None:
-        """One option: micro label, the field, one action, and a hint for the empty case."""
+    def _option_field(self, parent, row: int, label: str, field, button_label: str, command,
+                      hint: str | None = None) -> None:
+        """One option as a full-width row inside the Options tab: label, field, action, hint."""
         tk = self.tk
-        pad = (0, 8) if row < 4 else (0, 0)
-        self._micro(grid, label).grid(row=row, column=0, sticky="w", padx=(0, 14), pady=pad)
-        field.grid(row=row, column=1, sticky="ew", pady=pad)
-        PillButton(grid, tk, button_label, command, kind="ghost", width=92, height=30).grid(
-            row=row, column=2, sticky="e", padx=(10, 0), pady=pad)
+        self._micro(parent, label).grid(row=row, column=0, sticky="w", padx=(0, 14), pady=(8, 0))
+        field.grid(row=row, column=1, sticky="ew", pady=(8, 0))
+        PillButton(parent, tk, button_label, command, kind="ghost", width=92, height=28).grid(
+            row=row, column=2, sticky="e", padx=(10, 0), pady=(8, 0))
         if hint:
-            tk.Label(grid, text=hint, bg=PANEL, fg=LABEL, font=_f(8), anchor="w").grid(
-                row=row, column=3, sticky="w", padx=(12, 0), pady=pad)
+            tk.Label(parent, text=hint, bg=PANEL, fg=LABEL, font=_f(8), anchor="w").grid(
+                row=row, column=3, sticky="w", padx=(12, 0), pady=(8, 0))
 
-    def _tabs_card(self, parent) -> None:
+    def _tabs(self, parent) -> None:
+        """Four promises, one flat panel: the notebook itself is the surface — no card around it."""
         tk, ttk = self.tk, self.ttk
         holder = tk.Frame(parent, bg=BG)
         holder.pack(fill="both", expand=True, pady=(14, 0))
-        card = Card(holder, tk, pad=(10, 10))
-        self.tabs = ttk.Notebook(card.body)
+        self.tabs = ttk.Notebook(holder)
         self.tabs.pack(fill="both", expand=True)
         self.tab_sum = ttk.Frame(self.tabs, style="Panel.TFrame", padding=(18, 16))
         self.tab_diag = ttk.Frame(self.tabs, style="Panel.TFrame", padding=(18, 16))
@@ -1167,7 +1177,6 @@ class App:
         self._build_diagnosis()
         self._build_options()
         self._build_log()
-        card.pack(fill="both", expand=True)
 
     def _status_bar(self) -> None:
         tk, ttk = self.tk, self.ttk
@@ -1195,6 +1204,12 @@ class App:
     def _build_summary(self) -> None:
         tk = self.tk
         frame = self.tab_sum
+        frame.columnconfigure(0, weight=1)
+        frame.rowconfigure(0, weight=1)
+        # Two views of one promise: the facts of a single file, or the scan of a folder. The
+        # frame swap keeps the tab where it is and the layout in one builder.
+        self.facts_body = tk.Frame(frame, bg=PANEL)
+        self.facts_body.grid(row=0, column=0, sticky="nsew")
         # tkinter arrives as a parameter here, so the element types stay unannotated.
         self.fact_vars: dict = {}
         self.fact_labels: dict = {}
@@ -1203,16 +1218,16 @@ class App:
         rows = [("duration", "Duration"), ("video", "Video"), ("audio", "Audio"),
                 ("diagnosis", "Diagnosis"), ("write", "Output")]
         half = (len(rows) + 1) // 2
-        header = tk.Label(frame, text="WHAT IS IN THE FILE", bg=PANEL, fg=DIM, font=_f(8, "bold"),
-                          anchor="w")
+        header = tk.Label(self.facts_body, text="WHAT IS IN THE FILE", bg=PANEL, fg=DIM,
+                          font=_f(8, "bold"), anchor="w")
         header.grid(row=0, column=0, columnspan=4, sticky="w", pady=(0, 8))
         for index, (key, label) in enumerate(rows):
             block, line = divmod(index, half)
             base = block * 2
-            tk.Label(frame, text=label, bg=PANEL, fg=OFF, font=_f(9), width=10,
+            tk.Label(self.facts_body, text=label, bg=PANEL, fg=OFF, font=_f(9), width=10,
                      anchor="w").grid(row=line + 1, column=base, sticky="w", pady=2)
             var = tk.StringVar(value="—")
-            value = tk.Label(frame, textvariable=var, bg=PANEL,
+            value = tk.Label(self.facts_body, textvariable=var, bg=PANEL,
                              fg=DIM if key == "diagnosis" else FG,
                              font=_f(9), anchor="w", justify="left")
             value.grid(row=line + 1, column=base + 1, sticky="w", pady=2,
@@ -1220,11 +1235,25 @@ class App:
             self.fact_vars[key] = var
             self.fact_labels[key] = value
         footer = tk.Label(
-            frame,
+            self.facts_body,
             text="The original is never written to; a repair that fails its own decode check is "
                  "deleted instead of being left behind.",
             bg=PANEL, fg=DIM, font=_f(8), justify="left", wraplength=560)
         footer.grid(row=half + 1, column=0, columnspan=4, sticky="w", pady=(10, 0))
+
+        # Folder mode: what the scan found, worst first — the list Repair is about to work on.
+        self.scan_body = tk.Frame(frame, bg=PANEL)
+        self.scan_header = tk.Label(self.scan_body, text="", bg=PANEL, fg=DIM,
+                                    font=_f(8, "bold"), anchor="w")
+        self.scan_header.pack(anchor="w", pady=(0, 8))
+        self.scan_list = tk.Text(self.scan_body, height=10, width=1, wrap="none",
+                                 state="disabled", bg=PANEL, fg=TEXT_SOFT, relief="flat",
+                                 borderwidth=0, font=_f(9, face="mono"), padx=0, pady=2)
+        self.scan_list.pack(fill="both", expand=True)
+        for tag, colour in (("bad", BAD), ("warn", WARN), ("ok", OK)):
+            self.scan_list.tag_configure(tag, foreground=colour)
+        self.scan_body.grid(row=0, column=0, sticky="nsew")
+        self.scan_body.grid_remove()          # a single file is the default view
 
     def _build_diagnosis(self) -> None:
         tk = self.tk
@@ -1243,24 +1272,45 @@ class App:
         tk, ttk = self.tk, self.ttk
         frame = self.tab_opt
         frame.columnconfigure(1, weight=1)
+        # Where the repair reads from and writes to lives here, with room to breathe: the
+        # strategy names are long and truncated the moment they share a row with anything else.
+        self.ref_var = tk.StringVar(value="")
+        self._ref_job: str | None = None
+        self.ref_var.trace_add("write", self._reference_typed)
+        self.output_var = tk.StringVar(value="")
+        self.strategy_var = tk.StringVar(value=STRATEGIES[0][0])
+        self._option_field(frame, 0, "REFERENCE",
+                           ttk.Entry(frame, textvariable=self.ref_var, font=_f(9)),
+                           "Browse…", self._choose_reference,
+                           hint="only when the index is gone")
+        self._option_field(frame, 1, "SAVE IN",
+                           ttk.Entry(frame, textvariable=self.output_var, font=_f(9)),
+                           "Browse…", self._choose_output,
+                           hint="empty = beside the original")
+        self.strategy_box = ttk.Combobox(frame, textvariable=self.strategy_var, state="readonly",
+                                         values=[label for label, _value in STRATEGIES],
+                                         font=_f(9))
+        self._option_field(frame, 2, "STRATEGY", self.strategy_box, "Reset", self._reset_options)
+        tk.Frame(frame, bg=BORDER, height=1).grid(row=3, column=0, columnspan=2, sticky="ew",
+                                                  pady=(18, 4))
         self.deep_var = tk.BooleanVar(value=False)
         self._check(frame, "Deep check — decode the whole file first (slower, finds what the "
-                           "header hides)", self.deep_var).grid(row=0, column=0, columnspan=2,
+                           "header hides)", self.deep_var).grid(row=4, column=0, columnspan=2,
                                                                sticky="w")
         self.fps_var = tk.StringVar(value="25.0")
         self.tries_var = tk.StringVar(value="8")
-        self._option_row(frame, 1, "Frame rate for rebuilt timestamps",
+        self._option_row(frame, 5, "Frame rate for rebuilt timestamps",
                          ttk.Spinbox(frame, from_=1.0, to=240.0, increment=0.001, width=8,
                                      textvariable=self.fps_var, font=_f(9)))
-        self._option_row(frame, 2, "Attempts per strategy before the next one",
+        self._option_row(frame, 6, "Attempts per strategy before the next one",
                          ttk.Spinbox(frame, from_=1, to=99, width=8,
                                      textvariable=self.tries_var, font=_f(9)))
         self.open_when_done = tk.BooleanVar(value=True)
         self._check(frame, "Open the results folder when it finishes", self.open_when_done).grid(
-            row=3, column=0, columnspan=2, sticky="w", pady=(8, 0))
+            row=7, column=0, columnspan=2, sticky="w", pady=(8, 0))
         tk.Label(frame, text="The same switches the command line takes: --deep, --fps, "
                              "--max-tries, --strategy.", bg=PANEL, fg=OFF,
-                 font=_f(8)).grid(row=4, column=0, columnspan=2, sticky="w", pady=(10, 0))
+                 font=_f(8)).grid(row=8, column=0, columnspan=2, sticky="w", pady=(10, 0))
 
     def _check(self, parent, text: str, variable):
         """tk.Checkbutton, not ttk: clam draws its indicator as a white box that ignores every
@@ -1561,12 +1611,62 @@ class App:
         threading.Thread(target=self._facts_worker, args=(token, target), daemon=True).start()
 
     def _facts_worker(self, token: int, target: Path) -> None:
+        if target.is_dir():                       # a folder is a job list, not a single file
+            result = scan_folder(target)
+            self.root.after(0, lambda: self._show_folder_scan(token, result, target))
+            return
         facts = inspect(target, deep=False)
         self.root.after(0, lambda: self._show_facts(token, facts))
+
+    def _show_folder_scan(self, token: int, result: dict, folder: Path) -> None:
+        """A folder is a job list: show what needs repairing before the button is pressed."""
+        if token != self._facts_token:              # a later choice already won
+            return
+        total, healthy, damaged = result["total"], result["healthy"], result["damaged"]
+        self.duration_label.configure(text="")
+        for key in ("duration", "video", "audio", "diagnosis", "write"):
+            self.fact_vars[key].set("—")
+        self.fact_labels["diagnosis"].configure(fg=DIM)
+        self.source_name.configure(text=folder.name or str(folder))
+        if not total:
+            self.source_info.configure(text="no media files in there")
+            self.status.set("No video or audio files in that folder.")
+            self.go.configure(state="disabled")
+        elif damaged:
+            self.source_info.configure(
+                text=f"{total} files · {len(damaged)} need repair · {healthy} read cleanly")
+            self.status.set(f"{len(damaged)} of {total} files need repair — "
+                            f"Repair fixes them all, one by one.")
+            self.go.configure(state="normal")
+        else:
+            self.source_info.configure(text=f"{total} files · all read cleanly")
+            self.status.set(f"All {total} files already read cleanly — nothing to repair.")
+            self.go.configure(state="disabled")
+        self.facts_body.grid_remove()
+        self.scan_body.grid(row=0, column=0, sticky="nsew")
+        self.scan_header.configure(
+            text=(f"{len(damaged)} OF {total} FILES NEED REPAIR" if damaged and total
+                  else f"ALL {total} FILES READ CLEANLY" if total else "NOTHING TO REPAIR"))
+        self.scan_list.configure(state="normal")
+        self.scan_list.delete("1.0", "end")
+        if damaged:
+            for name, sev_text, tone, size_text, _severity in damaged:
+                tag = "bad" if tone == BAD else "warn"
+                self.scan_list.insert("end", f"{sev_text:<20}{size_text:>10}   {name}\n", tag)
+        elif total:
+            self.scan_list.insert("end", "nothing here needs repairing\n", "ok")
+        else:
+            self.scan_list.insert("end", "no media files found\n", "warn")
+        self.scan_list.configure(state="disabled")
+        # the Diagnosis tab carries the same finding as prose, so no tab shows a stale file name
+        self.diag_head.configure(text=folder.name or str(folder), fg=FG)
+        self._set_notes([f"{row[1]} — {row[0]}" for row in damaged] or ["every file reads cleanly"])
 
     def _show_facts(self, token: int, facts: dict) -> None:
         if token != self._facts_token:              # a later choice already won
             return
+        self.scan_body.grid_remove()                # back to the single-file view
+        self.facts_body.grid(row=0, column=0, sticky="nsew")
         self.duration_label.configure(
             text=facts["duration_text"] if facts["duration_text"] != "—" else "")
         self.fact_vars["duration"].set(facts["duration_text"])
@@ -1629,7 +1729,9 @@ class App:
         self.stop.clear()
         self.go.configure(state="disabled")
         self.stop_button.configure(state="normal")
+        self.stop_button.pack(side="right", pady=13)
         self.open_dir.configure(state="disabled")
+        self.open_dir.pack_forget()         # Results comes back only after a repair that wrote
         self.progress.configure(mode="determinate", maximum=100, value=0)
         self.progress.pack(**self._progress_pad)
         self._set_dot(ACCENT)
@@ -1682,6 +1784,7 @@ class App:
         self.busy = False
         self._source_typed()          # Repair is dark again if the source field was cleared
         self.stop_button.configure(state="disabled")
+        self.stop_button.pack_forget()
         self.progress.pack_forget()
         if summary is None:
             self._set_dot(BAD)

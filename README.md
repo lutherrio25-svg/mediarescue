@@ -66,7 +66,7 @@ The Start Menu gets one entry: **mediarescue** (the window). The console build i
 part of the installer — it is the tool for scripts and CI, available as the pip wheel on the
 releases page — and the two share one ffmpeg wherever both happen to live.
 
-![the mediarescue window: a dark app bar with the mark and the wordmark, the source it was given with the diagnosis it got, the buttons for the two actions, and a status bar reporting one repaired file](docs/window.png?v=0.15.3-brand)
+![the mediarescue window: the mark and wordmark in the app bar with Help and Repair, one source card carrying the file and its two pickers, and the four tabs — Summary, Diagnosis, Options, Activity Log](docs/window.png?v=0.16.2)
 
 The window is a shell around the same decisions the command line makes, not a second
 implementation: it takes its defaults from the command line's own parser and calls the same
@@ -76,6 +76,12 @@ repaired, and a healthy file is skipped rather than rewritten. Dropping a file o
 opens the window with that file already filled in — and so does the right-click menu: the installer
 adds **Repair with mediarescue** (plus an Open With entry) to the fourteen media types the engine
 repairs, alongside the system's own verbs and never taking over your default player.
+
+A folder gets the same treatment automatically: pick one and the window **scans it first** — every
+media file diagnosed, worst first — then the Summary tab lists exactly what Repair is about to fix
+(`1 of 2 files need repair`) while the healthy files are counted and left alone. The rare options
+(Reference, Save in, Strategy) live in the Options tab, so the main column stays one sentence:
+this file, then Repair.
 
 It opens on a splash while it starts — the mark and the name up front, the version bottom-left,
 `Loading ...` bottom-right, and a thin bar along the bottom edge that reports the real startup
