@@ -479,6 +479,20 @@ def _repair(src: Path, out: Path, args, d) -> dict:
             out.write_bytes(src.read_bytes())
             ok, log = external.run_mp3val(mp3val, out)
             result = {"ok": ok, "output": str(out) if ok else "", "log": log, "tool": "mp3val"}
+            if ok:
+                # mp3val rebuilds frame structure; when the payload is gone it drops the damaged
+                # span and the file comes back shorter. A repair that silently loses a third of
+                # the recording is not a repair: fail it, say exactly what survived, and leave no
+                # file behind. A Xing-header-only fix keeps the duration and stays a success.
+                was = probe(src).get("duration") or 0
+                now = probe(out).get("duration") or 0
+                if was and now < was - max(0.25, was * 0.05):
+                    result["verify"] = {
+                        "ok": False, "decode_errors": 0,
+                        "reason": (f"mp3val rebuilt the frames but dropped the damaged span: "
+                                   f"{now:.2f}s of {was:.2f}s survive — the payload is gone, "
+                                   f"not repaired"),
+                    }
     elif strategy == "trim":
         from .trim import trim_mdat
         trimmed = out.with_name(out.stem + ".trimmed" + out.suffix)
@@ -616,6 +630,8 @@ def _discard_written(result: dict, src: Path) -> None:
 def _gate_reason(result: dict) -> str:
     """Why the file that was written is not usable, in terms the gates measured."""
     verify = result.get("verify") or {}
+    if verify.get("reason"):                # a gate that measured more than the decoder can
+        return str(verify["reason"])
     if not verify.get("ok", True):
         first = verify.get("first_error")
         detail = f": {first}" if first else ""
